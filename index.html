@@ -1107,7 +1107,7 @@ if(!cfg.v){cfg.v=2;cfg.theme='light';store('cfg',cfg);applyCfg()}
 (function loop(){shiftColors();setTimeout(loop,66)})();
 
 /* списки на служіння */
-const VERSION='1.3';
+const VERSION='1.4';
 renderNotes();
 const gearBar=renderBar;
 renderBar=function(){gearBar();const has=!!au.getAttribute('src');$('auGear').hidden=!has;if(!has)$('auOpt').hidden=true};
@@ -1480,9 +1480,9 @@ async function loadFb(){
 }
 async function onUser(user){
   authReady=true;me=user||null;store('signed',!!user);
-  if(!user){stopInbox();profile=null;friends=[];inbox=[];badge();drawFriends();return}
+  if(!user){stopSync();stopInbox();profile=null;friends=[];inbox=[];badge();drawFriends();return}
   try{await ensureProfile(user);await loadFriends()}catch(e){fbError=e}
-  listenInbox();drawFriends();
+  startSync();listenInbox();drawFriends();
 }
 async function ensureProfile(user){
   const {fs,db}=F,ref=fs.doc(db,'users',user.uid),s=await fs.getDoc(ref);
@@ -1526,6 +1526,7 @@ function drawFriends(){
   if(!profile)return note('…');
   box.append(el('small',{textContent:T('fbYourId')+' · '+profile.name}),el('div',{className:'idBox',id:'fbCode',textContent:pretty(profile.code)}),
     el('div',{className:'row'},mk(T('fbCopyId'),copyId,'on','fbCopy'),mk(T('fbSignOut'),()=>F.auth.signOut(F.A))));
+  box.append(el('div',{className:'row'},el('small',{id:'fbSyncInfo',textContent:syncText()}),mk(T('fbSyncNow'),()=>{capture();reconcile()},'','fbSyncNow')));
   box.append(el('h3',{textContent:T('fbInbox')}));
   if(!inbox.length)note(T('fbEmpty'));
   inbox.forEach(s=>{
@@ -1599,6 +1600,98 @@ async function accept(s){
 async function decline(s){
   try{const {fs,db}=F;await fs.deleteDoc(fs.doc(db,'shares',s.id))}catch(e){say(T('fbErr')+(e.code||e.message))}
 }
+
+/* ---------- cloud sync of songs and setlists (same Google account on many devices) ---------- */
+Object.assign(D,{fbSync:['Sync','Синхронізація'],fbSyncNow:['Sync now','Синхронізувати']});
+let remote=new Map(),remoteReady=false,remoteSets=null,setsReady=false,offSongs=null,offSets=null,timer=0,lastSig='',syncAt=0,pushedSets=-1;
+const pushed=new Map();
+let cloudIds=new Set(load('cloudIds',[])),setsMeta=load('setsMeta',null)||{updated:0,sig:JSON.stringify(sets)};
+const syncText=()=>T('fbSync')+': '+(syncAt?new Date(syncAt).toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'}):'…');
+function startSync(){
+  stopSync();
+  if(load('cloudOwner','')!==me.uid){cloudIds=new Set();store('cloudIds',[]);store('cloudOwner',me.uid)}
+  const {fs,db}=F;
+  offSongs=fs.onSnapshot(fs.collection(db,'users',me.uid,'songs'),s=>{remote=new Map(s.docs.map(d=>[d.id,d.data()]));remoteReady=true;reconcile()},e=>say(T('fbErr')+(e.code||'')));
+  offSets=fs.onSnapshot(fs.doc(db,'users',me.uid,'meta','sets'),s=>{remoteSets=s.exists()?s.data():null;setsReady=true;reconcile()},()=>{});
+  timer=setInterval(()=>{if(remoteReady){capture();reconcile()}},5000);
+}
+function stopSync(){
+  if(offSongs){offSongs();offSongs=null}if(offSets){offSets();offSets=null}
+  clearInterval(timer);remoteReady=false;setsReady=false;remote=new Map();pushed.clear();
+}
+/* put what is on screen into the library entry (only when something changed) */
+function capture(){
+  const sig=curId+'|'+t.value+'|'+JSON.stringify(S)+'|'+JSON.stringify(SY);
+  if(sig!==lastSig){if(lib.some(e=>e.id===curId))snap();lastSig=sig}
+}
+function parseRemote(r){try{return cleanSong(JSON.parse(r.data))}catch(e){return null}}
+function reconcile(){
+  if(!remoteReady||!me)return;
+  capture();
+  const {fs,db}=F,writes=[],tombs=[],locked=document.activeElement===t||!$('pv').hidden||rec;
+  let changed=false,reopen=false;
+  for(const [id,r] of remote){
+    const e=lib.find(x=>x.id===id),skip=!!e&&id===curId&&locked;
+    if(r.deleted){
+      if(!e)continue;
+      if(e.updated<=r.updated){if(skip)continue;lib=lib.filter(x=>x!==e);changed=true;if(id===curId)reopen=true}
+      else writes.push(e);
+    }else if(!e){
+      if(cloudIds.has(id))continue;   /* it was synced before and is gone here: deleted on this device */
+      const s=parseRemote(r);if(s){lib.push({...newEntry(),...s,id,updated:r.updated});pushed.set(id,r.updated);changed=true}
+    }else if(r.updated>e.updated){
+      if(skip)continue;const s=parseRemote(r);
+      if(s){Object.assign(e,s,{updated:r.updated});pushed.set(id,r.updated);changed=true;if(id===curId)reopen=true}
+    }else if(e.updated>r.updated)writes.push(e);
+  }
+  for(const e of lib)if(!remote.has(e.id)&&!isBlank(e))writes.push(e);
+  for(const id of cloudIds)if(!lib.some(e=>e.id===id)&&!remote.get(id)?.deleted)tombs.push(id);
+  for(const e of writes){
+    if(pushed.get(e.id)===e.updated)continue;
+    const data=JSON.stringify({text:e.text,notes:e.notes,key:e.key,sync:{...e.sync,bak:undefined}});if(data.length>900000)continue;
+    pushed.set(e.id,e.updated);
+    fs.setDoc(fs.doc(db,'users',me.uid,'songs',e.id),{data,updated:e.updated,deleted:false}).catch(err=>{pushed.delete(e.id);say(T('fbErr')+(err.code||''))});
+  }
+  for(const id of tombs){
+    if(pushed.get(id)==='x')continue;pushed.set(id,'x');
+    fs.setDoc(fs.doc(db,'users',me.uid,'songs',id),{data:'',updated:Date.now(),deleted:true}).catch(()=>pushed.delete(id));
+  }
+  const ids=[...remote].filter(([,r])=>!r.deleted).map(([id])=>id);writes.forEach(e=>ids.push(e.id));
+  cloudIds=new Set(ids);store('cloudIds',ids);
+  if(changed){
+    const cur0=lib.find(e=>e.id===curId);
+    lib=lib.filter(e=>!isBlank(e)||e.id===curId);
+    if(!lib.some(e=>e.id===curId)){if(!lib.length)lib.push(newEntry());openSong(sorted()[0])}
+    else if(isBlank(cur0)&&lib.length>1&&!locked){lib=lib.filter(e=>e.id!==curId);openSong(sorted()[0])}
+    else if(reopen)openSong(lib.find(e=>e.id===curId));
+    store('songs',lib);
+    if(!$('lib').hidden&&$('ioBox').hidden)renderList();
+  }
+  syncSets(fs,db);
+  syncAt=Date.now();const info=document.getElementById('fbSyncInfo');if(info)info.textContent=syncText();
+}
+function syncSets(fs,db){
+  if(!setsReady)return;
+  const sig=JSON.stringify(sets);
+  if(sig!==setsMeta.sig){setsMeta={updated:Date.now(),sig};store('setsMeta',setsMeta)}
+  const rs=remoteSets;
+  if(rs&&rs.updated>setsMeta.updated){
+    try{
+      let v=JSON.parse(rs.data);
+      if(Array.isArray(v)){
+        let extra=false;
+        if(setsMeta.updated===0){const have=new Set(v.map(x=>x.id)),mine=sets.filter(x=>!have.has(x.id));extra=mine.length>0;v=[...v,...mine]}
+        sets=v;saveSets();setsMeta={updated:extra?Date.now():rs.updated,sig:JSON.stringify(sets)};store('setsMeta',setsMeta);pushedSets=extra?-1:rs.updated;
+        if(!$('lib').hidden&&$('ioBox').dataset.view==='sets')showSets?.();
+      }
+    }catch(e){}
+  }else if((rs?setsMeta.updated>rs.updated:sets.length>0)&&pushedSets!==(setsMeta.updated||-2)){
+    if(!setsMeta.updated){setsMeta.updated=Date.now();store('setsMeta',setsMeta)}
+    pushedSets=setsMeta.updated;
+    fs.setDoc(fs.doc(db,'users',me.uid,'meta','sets'),{data:JSON.stringify(sets),updated:setsMeta.updated}).catch(()=>{pushedSets=-1});
+  }
+}
+document.addEventListener('visibilitychange',()=>{if(document.hidden&&remoteReady){capture();reconcile()}});
 /* if the user was signed in, wake Firebase quietly so the “new songs” dot can appear */
 if(load('signed',false)&&online())setTimeout(()=>loadFb().catch(()=>{}),1500);
 })();
