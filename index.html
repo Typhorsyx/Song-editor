@@ -235,6 +235,26 @@ header{gap:4px}.tool{font-size:10px}
 #lib #ioBox input[type=checkbox]{width:22px;margin:0}
 #ioBox textarea{display:block;width:100%;height:120px;margin-top:10px;padding:10px;overflow:auto;color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:14px;font:13px monospace}
 #ioBox textarea::selection{color:var(--ink)}
+#setNav{display:flex;align-items:center;gap:8px;padding:4px 10px;border-bottom:1px solid var(--line)}
+#setNav span{flex:1;min-width:0;text-align:center;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;font-size:13px}
+#setNav button{min-height:34px;min-width:48px;font-size:18px;padding:0}
+#setNav button:disabled{opacity:.35}
+#ioBox .songEdit select{flex:1;min-width:0}
+#ioBox .row>select{flex:1;min-width:0}
+#ioBox>input{margin-top:10px}
+body.placing .tool span{display:none}body.placing .tool{min-height:36px}
+#pane{max-height:42vh}
+#nums button{min-height:32px}
+#secList .chip{min-height:33px;padding-top:2px;padding-bottom:2px}
+#secList i{width:24px;height:24px}
+#chords .grp:has(>#key){flex-wrap:nowrap;gap:5px}
+#keyL{display:none}
+#chords #key,#chords #mode{flex:1;min-width:0;padding:6px 10px}
+#accB,#accS{flex:none;width:42px;padding:0;font-size:19px}
+#np .card:has(>#addF){background:transparent;border:0;padding:0;text-align:center}
+.ln.only .sg span{display:none}.ln.only .w{margin-right:.4em}
+#chBody[style*="130px"]{grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+#chBody[style*="130px"] .cc{padding:6px 2px}
 </style></head><body>
 <nav id="nav"><button id="libBtn"><svg viewBox="0 0 24 24"><path d="M9 18V6l11-2v12"/><circle cx="6" cy="18" r="3"/><circle cx="17" cy="16" r="3"/></svg></button><div class="seg"><button id="vSong" class="on"></button><button id="vNotes"></button></div><button id="gear"><svg viewBox="0 0 24 24"><path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/></svg></button></nav>
 <span id="msg" role="status"></span>
@@ -448,7 +468,7 @@ let mode=null;
 function setMode(m){
   mode=m;t.blur();
   if(m)t.setAttribute('inputmode','none');else t.removeAttribute('inputmode');
-  t.readOnly=!!m;t.style.caretColor=m?'transparent':'';
+  t.readOnly=!!m;document.body.classList.toggle('placing',!!m);t.style.caretColor=m?'transparent':'';
   $('secs').hidden=m!=='s';$('chords').hidden=m!=='c';$('pane').hidden=!m;
   [['tabS','s'],['tabC','c']].forEach(([i,k])=>{$(i).classList.toggle('on',m===k);$(i).setAttribute('aria-pressed',m===k)});
   closePick();paint();
@@ -772,6 +792,7 @@ function chartLine(text){
     }else{push(chordText||'',tok);chordText=null;free=false}
   }
   if(chordText!==null)push(chordText,'');
+  if(!text.replace(/\[[^\]]*\]/g,'').trim())row.classList.add('only');
   return row;
 }
 function openPreview(){
@@ -786,7 +807,7 @@ function openPreview(){
   box.querySelectorAll('.frame>.gap:last-child').forEach(e=>e.remove());
   $('pvTitle').textContent=nameOf({notes:S,text:t.value});
   $('pvSub').textContent=KEYS[m][k]+(m?'m':'')+' \u00b7 '+S.bpm+' BPM \u00b7 '+S.sig;
-  $('pvBody').innerHTML='';$('pvBody').append(box);$('pv').hidden=false;$('pvBody').scrollTop=0;renderKeys();pvReady();$('pvClose').setAttribute('aria-label',T('close'));
+  $('pvBody').innerHTML='';$('pvBody').append(box);$('pv').hidden=false;$('pvBody').scrollTop=0;renderKeys();realign();pvReady();$('pvClose').setAttribute('aria-label',T('close'));
 }
 const closePreview=()=>{$('pv').hidden=true;au.pause();setRec(false)};
 $('pvBtn').onclick=openPreview;$('pvClose').onclick=closePreview;
@@ -1003,7 +1024,7 @@ function renderBar(){
 }
 function setRec(v){
   rec=v&&!!au.getAttribute('src');
-  if(rec){let last=-1;SY.times.forEach((x,i)=>{if(x!=null)last=i});ptr=last+1;if(ptr>=events.length){SY.times=[];ptr=0}SY.n=events.length;setNext(ptr)}else setNext(-1);
+  if(rec){let last=-1;SY.times.forEach((x,i)=>{if(x!=null)last=i});ptr=last+1;if(ptr>=events.length){const gap=events.findIndex((x,i)=>SY.times[i]==null);if(gap<0){SY.times=[];ptr=0}else{ptr=gap;const p=lastDef(SY.times,gap-1);au.currentTime=Math.max(0,(p||0)-3)}}SY.n=events.length;setNext(ptr)}else setNext(-1);
   renderBar();
 }
 function advance(){
@@ -1027,7 +1048,7 @@ async function pvReady(){
   curI=-1;nextI=-1;glowEl=null;
   $('auOffL').textContent=T('auOff');$('auSnapL').textContent=T('auSnap');$('auClear').textContent=T('auClear');$('auSkip').textContent=T('auSkip');
   $('auOff').value=SY.off;$('auOffV').textContent=SY.off;$('auSnap').checked=SY.snap;
-  if(!au.getAttribute('src')){const r=await audioGet(curId);if(r&&r.b)setAudio(r.b,r.n)}
+  if(!au.getAttribute('src')){const id=curId,r=await audioGet(id);if(id===curId&&r&&r.b)setAudio(r.b,r.n)}
   renderBar();tick();
 }
 $('auAdd').onclick=()=>$('auPick').click();
@@ -1084,6 +1105,147 @@ function shiftColors(){
 }
 if(!cfg.v){cfg.v=2;cfg.theme='light';store('cfg',cfg);applyCfg()}
 (function loop(){shiftColors();setTimeout(loop,66)})();
+
+/* списки на служіння */
+const VERSION='1.2';
+renderNotes();
+const gearBar=renderBar;
+renderBar=function(){gearBar();const has=!!au.getAttribute('src');$('auGear').hidden=!has;if(!has)$('auOpt').hidden=true};
+Object.assign(D,{sets:['Setlists','Списки'],newSet:['Setlist name, e.g. Sunday','Назва списку, напр. Неділя'],addSong:['+ Add a song…','+ Додати пісню…'],startSet:['▶ Start','▶ Почати'],delSet:['Delete setlist','Видалити список'],emptySet:['Add songs first','Спочатку додайте пісні'],setsIn:['Setlists imported: ','Імпортовано списків: ']});
+let sets=load('sets',[]),playing=null;
+const saveSets=()=>store('sets',sets),newId=()=>newEntry().id,songOf=id=>lib.find(e=>e.id===id),current=()=>playing.set.items[playing.i];
+async function saveFile(filename,data){
+  try{
+    const d=await downloads;
+    if(d)await d.save({filename,data});
+    else if(!window.claude)el('a',{href:URL.createObjectURL(new Blob([data],{type:'application/json'})),download:filename}).click();
+    else return say(T('saveFail'));
+    say(T('saved'));
+  }catch(e){say(T('saveFail'))}
+}
+function showSets(){
+  snap();io('sets');const box=$('ioBox'),name=el('input',{placeholder:T('newSet'),maxLength:80});
+  const create=()=>{const v=name.value.trim();if(!v)return say(T('needName'));const s={id:newId(),name:v,items:[]};sets.push(s);saveSets();showSet(s)};
+  name.onkeydown=e=>{if(e.key==='Enter')create()};
+  box.append(ioButton('back',()=>io()),name,el('div',{className:'row'},ioButton('create',create,'on')));
+  sets.forEach(s=>box.append(el('div',{className:'songRow'},el('button',{className:'song',onclick:()=>showSet(s)},s.name,el('small',{textContent:s.items.filter(i=>songOf(i.song)).map(i=>nameOf(songOf(i.song))).join(' · ')})))));
+}
+function showSet(s){
+  io('set');const box=$('ioBox');s.items=s.items.filter(i=>songOf(i.song));
+  const again=()=>{saveSets();showSet(s)},btnText=(textContent,onclick)=>el('button',{textContent,onclick});
+  box.append(ioButton('back',showSets),el('h3',{textContent:s.name}));
+  s.items.forEach((item,n)=>{
+    const e=songOf(item.song),[k,m]=e.key,key=v=>KEYS[m][((k+v)%12+12)%12]+(m?'m':'');
+    const tone=options(Array.from({length:12},(_,i)=>[i,T('pvKeyL')+' '+key(i)]),item.view);
+    const fret=options(Array.from({length:10},(_,i)=>[i,i?T('pvCapoL')+' '+i+' · '+key(item.view-i):T('noCapo')]),item.capo);
+    tone.onchange=()=>{item.view=+tone.value;again()};fret.onchange=()=>{item.capo=+fret.value;again()};
+    const move=d=>{const j=n+d;if(j<0||j>=s.items.length)return;[s.items[n],s.items[j]]=[s.items[j],s.items[n]];again()};
+    box.append(el('div',{className:'songEdit'},el('b',{textContent:(n+1)+'. '+nameOf(e)}),el('div',{className:'row'},tone,fret),el('div',{className:'row'},btnText('↑',()=>move(-1)),btnText('↓',()=>move(1)),btnText('✕',()=>{s.items.splice(n,1);again()}))));
+  });
+  const add=options([['',T('addSong')],...sorted().map(e=>[e.id,nameOf(e)])],'');
+  add.onchange=()=>{const e=songOf(add.value);if(e){s.items.push({song:e.id,view:e.sync?.view||0,capo:e.sync?.capo||0});again()}};
+  let armed=0;
+  const send=()=>{if(!s.items.length)return say(T('emptySet'));const ids=new Set(s.items.map(i=>i.song));saveFile('setlist-'+s.items.length+'.json',JSON.stringify({app:'song-editor',v:1,songs:lib.filter(e=>ids.has(e.id)),sets:[s]}))};
+  box.append(el('div',{className:'row'},add),el('div',{className:'row'},ioButton('startSet',()=>{if(!s.items.length)return say(T('emptySet'));playing={set:s,i:0};showItem()},'on'),ioButton('saveFile',send)),
+    el('div',{className:'row'},ioButton('delSet',()=>{if(Date.now()-armed>3000){armed=Date.now();return say(T('delQ'))}sets=sets.filter(x=>x!==s);saveSets();showSets()},'danger')));
+}
+const setNav=el('div',{id:'setNav',hidden:true}),prevB=el('button',{textContent:'‹',ariaLabel:'Previous song'}),nextB=el('button',{textContent:'›',ariaLabel:'Next song'}),navText=el('span',{});
+setNav.append(prevB,navText,nextB);$('pvKey').before(setNav);
+function showItem(){
+  const item=current(),e=songOf(item.song),keep=playing;if(!e)return;
+  snap();openSong(e);closeLib();playing=keep;openPreview();moreOpen=false;renderBar();
+  setNav.hidden=false;prevB.disabled=!playing.i;nextB.disabled=playing.i===playing.set.items.length-1;
+  const after=playing.set.items[playing.i+1],ne=after&&songOf(after.song);
+  navText.textContent=(playing.i+1)+'/'+playing.set.items.length+(ne?' · → '+nameOf(ne):'');
+}
+function stepSong(d){if(!playing||rec)return;const i=playing.i+d;if(i<0||i>=playing.set.items.length)return;playing.i=i;showItem()}
+prevB.onclick=()=>stepSong(-1);nextB.onclick=()=>stepSong(1);
+let swipe=null;
+$('pvBody').addEventListener('touchstart',e=>{swipe=e.touches.length===1?[e.touches[0].clientX,e.touches[0].clientY]:null},{passive:true});
+$('pvBody').addEventListener('touchend',e=>{if(!swipe)return;const dx=e.changedTouches[0].clientX-swipe[0],dy=e.changedTouches[0].clientY-swipe[1];swipe=null;if(Math.abs(dx)>70&&Math.abs(dx)>2*Math.abs(dy))stepSong(dx<0?1:-1)},{passive:true});
+new MutationObserver(()=>{if($('pv').hidden){playing=null;setNav.hidden=true}}).observe($('pv'),{attributes:true,attributeFilter:['hidden']});
+capo=function(){return playing?current().capo:SY.capo||0};
+viewShift=function(){return playing?current().view:SY.view||0};
+[['pvView','view'],['pvCapo','capo']].forEach(([id,field])=>$(id).onchange=()=>{
+  if(playing){current()[field]=+$(id).value;saveSets()}else{SY[field]=+$(id).value;snap()}
+  const y=$('pvBody').scrollTop;openPreview();$('pvBody').scrollTop=y;
+});
+const setsBtn=el('button',{onclick:showSets});$('ioRow').prepend(setsBtn);
+$('libBtn').addEventListener('click',()=>{setsBtn.textContent=T('sets')});
+const baseImport=importSongs;
+importSongs=function(source){
+  baseImport(source);let d;try{d=JSON.parse(source.trim())}catch(e){return}
+  if(d.app!=='song-editor'||!Array.isArray(d.sets))return;let added=0;
+  for(const s of d.sets){
+    const items=(s.items||[]).map(item=>{
+      const src=cleanSong((d.songs||[]).find(x=>x.id===item.song));if(!src)return null;
+      const title=src.notes.title,local=lib.find(e=>e.text===src.text&&e.notes.title===title)||lib.find(e=>e.text===src.text&&e.notes.title.startsWith(title+' ('));
+      return local?{song:local.id,view:(+item.view||0)%12,capo:Math.min(9,Math.max(0,+item.capo||0))}:null;
+    }).filter(Boolean);
+    const copyOf={name:String(s.name||'Setlist').slice(0,80),items};
+    if(items.length&&!sets.some(x=>x.name===copyOf.name&&JSON.stringify(x.items)===JSON.stringify(items))){sets.push({id:newId(),...copyOf});added++}
+  }
+  saveSets();if(added)say(T('setsIn')+added);
+};
+const baseSet=renderSet;
+renderSet=function(){baseSet();$('setBody').append(el('h3',{textContent:'Song Editor · v'+VERSION}))};
+
+/* захист відміток */
+Object.assign(D,{auRestore:['↶ Restore marks','↶ Повернути відмітки'],askClear:['Tap again to clear marks','Натисніть ще раз, щоб скинути відмітки'],askRedo:['Tap again to record from the start','Натисніть ще раз, щоб записати заново'],moved:['Marks adjusted to the new text. Without a mark: ','Відмітки підлаштовано під новий текст. Без відмітки: ']});
+const hasMarks=()=>SY.times.some(v=>v!=null);
+function keepMarks(){if(hasMarks())SY.bak={times:[...SY.times],n:SY.n,keys:SY.keys}}
+/* кожен акорд: [назва, слова рядка + номер у рядку] */
+function chordKeys(){
+  const out=[];
+  for(const raw of t.value.split('\n')){
+    const s=raw.trim();if(!s||s[0]==='!'||(/^\[[^\]]*\]$/.test(s)&&header(s.slice(1,-1))))continue;
+    const words=s.replace(/\[[^\]]*\]/g,'').replace(/[^\p{L}\p{N}]/gu,'').toLowerCase();let k=0;
+    for(const m of s.matchAll(/\[([^\]]*)\]/g))if(m[1].trim())out.push([m[1].trim(),words+'#'+k++]);
+  }
+  return out;
+}
+function realign(){
+  const now=chordKeys(),old=SY.keys;
+  if(!hasMarks()){SY.keys=now;return}
+  if(!old){if(SY.n===now.length){SY.keys=now;snap()}return}
+  if(JSON.stringify(old)===JSON.stringify(now))return;
+  const a=old.length,b=now.length,score=(i,j)=>(old[i][1]===now[j][1]?2:0)+(old[i][0]===now[j][0]?1:0);
+  const best=Array.from({length:a+1},()=>new Array(b+1).fill(0));
+  for(let i=a-1;i>=0;i--)for(let j=b-1;j>=0;j--){const s=score(i,j);best[i][j]=Math.max(best[i+1][j],best[i][j+1],s?best[i+1][j+1]+s:0)}
+  const times=new Array(b).fill(null);
+  for(let i=0,j=0;i<a&&j<b;){const s=score(i,j);if(s&&best[i][j]===best[i+1][j+1]+s){times[j]=SY.times[i]??null;i++;j++}else if(best[i][j]===best[i+1][j])i++;else j++}
+  keepMarks();SY.times=times;SY.n=b;SY.keys=now;snap();say(T('moved')+times.filter(v=>v==null).length);
+}
+const restoreBtn=el('button',{});$('auMark').append(restoreBtn);
+let askedClear=0,askedRedo=0;
+$('auClear').onclick=()=>{
+  if(!hasMarks())return;if(Date.now()-askedClear>3000){askedClear=Date.now();return say(T('askClear'))}
+  askedClear=0;keepMarks();SY.times=[];SY.n=0;snap();setRec(false);tick();
+};
+$('auRecBtn').onclick=()=>{
+  if(rec){setRec(false);return}
+  const full=events.length&&events.every((x,i)=>SY.times[i]!=null);
+  if(full&&Date.now()-askedRedo>3000){askedRedo=Date.now();return say(T('askRedo'))}
+  askedRedo=0;keepMarks();SY.keys=chordKeys();setRec(true);snap();
+};
+restoreBtn.onclick=()=>{
+  const b=SY.bak;if(!b)return;setRec(false);keepMarks();
+  SY.times=[...b.times];SY.n=b.n;SY.keys=b.keys;realign();snap();renderBar();tick();
+};
+const markBar=renderBar;
+renderBar=function(){markBar();restoreBtn.textContent=T('auRestore');restoreBtn.hidden=!SY.bak||rec};
+
+/* екран не гасне у перегляді */
+let screenLock=null;
+async function keepAwake(){
+  try{
+    if($('pv').hidden){if(screenLock){const l=screenLock;screenLock=null;await l.release()}}
+    else if(navigator.wakeLock&&!document.hidden&&(!screenLock||screenLock.released))screenLock=await navigator.wakeLock.request('screen');
+  }catch(e){}
+}
+new MutationObserver(keepAwake).observe($('pv'),{attributes:true,attributeFilter:['hidden']});
+document.addEventListener('visibilitychange',keepAwake);
+$('pv').addEventListener('click',keepAwake);
 
 /* перемикач ♭ / ♯ для відкритої пісні */
 var accPref;
@@ -1143,7 +1305,7 @@ function cleanSong(raw){
   const params=Array.isArray(n.params)?n.params.filter(Boolean).map(p=>({name:str(p.name),unit:['','ms','Hz','%','dB'].includes(p.unit)?p.unit:'',custom:!!p.custom,vals:(Array.isArray(p.vals)?p.vals:[]).filter(Boolean).map(v=>({n:Object.hasOwn(NOTES,v.n)?v.n:'',v:str(v.v)}))})):base.params;
   const notes={title:str(n.title),bpm:str(n.bpm||base.bpm),sig:/^\d{1,2}\/\d{1,2}$/.test(n.sig)?n.sig:'4/4',beat:['1','1.5','0.5'].includes(n.beat)?n.beat:'1',params};
   const key=[Math.round(num(raw.key?.[0],0,11,0)),raw.key?.[1]===1?1:0];
-  const sync={times:(Array.isArray(s.times)?s.times:[]).slice(0,5000).map(v=>Number.isFinite(v)?v:null),n:num(s.n,0,5000,0),off:num(s.off,0,400,120),snap:!!s.snap,capo:Math.round(num(s.capo,0,9,0)),view:Math.round(num(s.view,0,11,0)),acc:['b','#'].includes(s.acc)?s.acc:'',met:!!s.met,vol:num(s.vol,0,100,60),nudge:num(s.nudge,-300,300,0),beat1:Number.isFinite(s.beat1)?s.beat1:null,rate:[.5,1,2,3,4,6].includes(s.rate)?s.rate:1};
+  const sync={times:(Array.isArray(s.times)?s.times:[]).slice(0,5000).map(v=>Number.isFinite(v)?v:null),n:num(s.n,0,5000,0),off:num(s.off,0,400,120),snap:!!s.snap,capo:Math.round(num(s.capo,0,9,0)),view:Math.round(num(s.view,0,11,0)),acc:['b','#'].includes(s.acc)?s.acc:'',met:!!s.met,vol:num(s.vol,0,100,60),nudge:num(s.nudge,-300,300,0),beat1:Number.isFinite(s.beat1)?s.beat1:null,rate:[.5,1,2,3,4,6].includes(s.rate)?s.rate:1,keys:Array.isArray(s.keys)?s.keys.slice(0,5000).filter(Array.isArray).map(k=>[String(k[0]),String(k[1])]):null};
   return {text:raw.text,notes,key,sync};
 }
 function importSongs(source){
