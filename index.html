@@ -276,6 +276,17 @@ body.placing .tool span{display:none}body.placing .tool{min-height:36px}
 #pvFold{flex:none;min-height:28px;margin-right:8px;padding:0 10px;font-size:12px}
 #pvMapRow.folded{justify-content:center}#pvMapRow.folded #pvMap{display:none}
 #pvMapRow.folded #pvFold{margin:2px 0;min-height:22px;background:transparent;border:0;color:var(--mut)}
+#pvKey .pickBtn{flex:1;min-width:0;display:flex;justify-content:space-between;align-items:center;gap:6px;min-height:34px;padding:3px 12px;font-size:13px}
+.pickBtn span:first-child{overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+#pvKey .pickBtn.good{border-color:var(--a1);box-shadow:0 0 0 2px color-mix(in srgb,var(--a1) 55%,transparent)}
+#chooser{position:fixed;inset:0;z-index:26;display:flex;align-items:flex-end;justify-content:center;background:rgba(15,8,22,.55);animation:fade .2s ease}
+#chooser small{color:var(--mut)}#chooser>.sheet>small{display:block;margin:8px 2px 2px}
+.pickRow{display:flex;align-items:center;gap:12px;width:100%;margin-top:7px;padding:5px 14px 5px 5px;border-radius:19px;text-align:left}
+.pickRow i{flex:none;display:grid;place-items:center;min-width:52px;height:40px;border-radius:15px;background:var(--panel);border:1px solid var(--line);font:700 16px "JetBrains Mono",monospace}
+.pickRow span{flex:1}
+.pickRow.good{background:color-mix(in srgb,var(--a1) 30%,transparent);border-color:var(--a1);font-weight:700}
+.pickRow.good i{background:linear-gradient(135deg,var(--a1),var(--a2));color:var(--on);border-color:transparent}
+.pickRow.sel{outline:2.5px solid var(--ink);outline-offset:-2.5px}
 </style></head><body>
 <nav id="nav"><button id="libBtn"><svg viewBox="0 0 24 24"><path d="M9 18V6l11-2v12"/><circle cx="6" cy="18" r="3"/><circle cx="17" cy="16" r="3"/></svg></button><div class="seg"><button id="vSong" class="on"></button><button id="vNotes"></button></div><button id="gear"><svg viewBox="0 0 24 24"><path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/></svg></button></nav>
 <span id="msg" role="status"></span>
@@ -1187,15 +1198,42 @@ function easyChord(x){
   if(root==='B'&&!minor&&/^7/.test(rest))return true;
   return (minor?['A','D','E']:['C','D','E','G','A']).includes(root);
 }
-function markCapo(){
-  const chords=[...t.value.matchAll(/\[([^\]\n]*)\]/g)].map(m=>m[1].trim()).filter(x=>CHORD.test(x));if(!chords.length)return;
-  const opts=[...$('pvCapo').options],scores=opts.map(o=>chords.filter(x=>easyChord(shiftName(x,viewShift()-+o.value))).length/chords.length);
-  const best=Math.max(...scores.slice(0,8));
-  opts.forEach((o,i)=>{
-    const s=scores[i];if(i>7)return;
-    if(s===1)o.textContent='\ud83d\udfe2 '+o.textContent+' · '+T('noBarre');
-    else if(s>=.6&&(s>=.8||s===best))o.textContent='\ud83d\udfe1 '+o.textContent+' · '+Math.floor(s*100)+'%';
+/* власні списки «Тон» і «Капо» замість браузерних */
+Object.assign(D,{pickCapo:['Capo','Каподастр'],pickKey:['Key','Тональність'],goodHint:['Highlighted frets give comfortable guitar keys: C, D, E, G, A','Підсвічені лади дають зручні для гітари форми: C, D, E, G, A']});
+const comfy=name=>['C','D','E','G','A','Am','Em','Dm'].includes(name);
+const chooser=el('div',{id:'chooser',hidden:true});document.body.append(chooser);
+const closeChooser=()=>{chooser.hidden=true};
+chooser.onclick=e=>{if(e.target===chooser)closeChooser()};
+document.addEventListener('keydown',e=>{if(e.key==='Escape')closeChooser()});
+const pickBtns=['pvView','pvCapo'].map(id=>{
+  const b=el('button',{id:id+'Btn',className:'pickBtn',type:'button',onclick:()=>openChooser(id)});
+  $(id).before(b);$(id).classList.add('off');b.setAttribute('aria-haspopup','dialog');return b;
+});
+function openChooser(id){
+  const capoList=id==='pvCapo',select=$(id),now=+select.value;
+  const title=T(capoList?'pickCapo':'pickKey'),sheet=el('div',{className:'sheet'});sheet.setAttribute('role','dialog');sheet.setAttribute('aria-label',title);
+  sheet.append(el('div',{className:'opt'},el('b',{textContent:title}),el('button',{textContent:'✕',onclick:closeChooser,ariaLabel:T('close')})));
+  if(capoList)sheet.append(el('small',{textContent:T('goodHint')}));
+  const chords=[...t.value.matchAll(/\[([^\]\n]*)\]/g)].map(m=>m[1].trim()).filter(x=>CHORD.test(x));
+  [...select.options].forEach(o=>{
+    const v=+o.value,name=keyName(capoList?viewShift()-v:v),good=capoList&&comfy(name);
+    let label,note='';
+    if(capoList){
+      label=v?v+' '+T('fret'):T('noCapo');
+      if(chords.length){const share=chords.filter(x=>easyChord(shiftName(x,viewShift()-v))).length/chords.length;if(share===1)note=T('noBarre');else if(good)note=T('noBarre')+' '+Math.floor(share*100)+'%'}
+    }else{label=T('pickKey');if(!v)note='★ '+T('orig')}
+    const row=el('button',{className:'pickRow'+(good?' good':'')+(v===now?' sel':''),onclick:()=>{select.value=v;closeChooser();select.onchange()}},el('i',{textContent:name}),el('span',{textContent:label}),el('small',{textContent:note}));
+    row.setAttribute('aria-pressed',v===now);row.dataset.v=v;sheet.append(row);
   });
+  chooser.innerHTML='';chooser.append(sheet);chooser.hidden=false;
+  sheet.querySelector('.sel')?.scrollIntoView({block:'nearest'});
+}
+function markCapo(){
+  const [keyB,capoB]=pickBtns,c=capo(),shape=keyName(viewShift()-c);
+  const set=(b,text)=>b.replaceChildren(el('span',{textContent:text}),el('span',{textContent:'▾'}));
+  set(keyB,keyName(viewShift())+(viewShift()?'':' ★'));
+  set(capoB,(c?c+' '+T('fret'):T('noCapo'))+' · '+shape);
+  capoB.classList.toggle('good',comfy(shape));
 }
 const mapKeys=renderKeys;
 renderKeys=function(){mapKeys();markCapo();if(S.author?.trim())$('pvSub').textContent=S.author.trim()+' · '+$('pvSub').textContent;buildPvMap()};
@@ -1317,7 +1355,7 @@ $('pvOptClose').onclick=closeOpt;$('pvOpt').onclick=e=>{if(e.target===$('pvOpt')
 document.addEventListener('keydown',e=>{if(e.key==='Escape')closeOpt()});
 
 /* списки на служіння */
-const VERSION='1.6';
+const VERSION='1.7';
 renderNotes();
 const gearBar=renderBar;
 renderBar=function(){gearBar();const has=!!au.getAttribute('src');$('auGear').hidden=!has;if(!has)$('auOpt').hidden=true};
