@@ -20,7 +20,7 @@ In the old app: Songs > Export > Save as file. In the INSTALLED app: Songs > Imp
 
 Keep in mind
 - Open the app once with internet; after that it works offline.
-- Songs live only on your device. Deleting the app or clearing browser data can remove them, so export a backup regularly.
+- Without Google sign-in, songs live only on your device (with sign-in they sync to Firebase; mp3 files do not). Deleting the app or clearing browser data can remove them, so export a backup regularly.
 - Never upload your exported songs file to the repository: it would be public.
 - To update: upload the new files with the same names and Commit. Open the app with internet.
 
@@ -42,6 +42,6 @@ Keep in mind
 
 Важливо
 - Перший раз відкрийте застосунок з інтернетом, далі він працює офлайн.
-- Пісні зберігаються лише на пристрої. Видалення застосунку чи очищення даних браузера може їх стерти, тому регулярно робіть експорт.
+- Без входу через Google пісні зберігаються лише на пристрої (зі входом синхронізуються через Firebase, mp3 — ні). Видалення застосунку чи очищення даних браузера може їх стерти, тому регулярно робіть експорт.
 - Не завантажуйте файл з експортованими піснями в репозиторій: він стане публічним.
 - Оновлення: завантажте нові файли з тими самими назвами, натисніть Commit і відкрийте застосунок з інтернетом.
