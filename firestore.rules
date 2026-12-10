@@ -1,0 +1,64 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function signedIn() { return request.auth != null; }
+    function isOwner(uid) { return signedIn() && request.auth.uid == uid; }
+
+    // private profile and friend list: only the owner
+    match /users/{uid} {
+      allow read, write: if isOwner(uid);
+      match /friends/{code} {
+        allow read, write: if isOwner(uid);
+      }
+      // your songs and setlists, synced between your devices
+      match /songs/{songId} {
+        allow read, write: if isOwner(uid);
+      }
+      match /meta/{docId} {
+        allow read, write: if isOwner(uid);
+      }
+    }
+
+    // public lookup "ID -> person": one ID at a time, no listing
+    match /codes/{code} {
+      allow get: if signedIn();
+      allow list: if false;
+      allow create: if signedIn()
+        && code.matches('^[A-HJ-NP-Z2-9]{8}$')
+        && request.resource.data.keys().hasOnly(['uid', 'name'])
+        && request.resource.data.uid == request.auth.uid
+        && request.resource.data.name is string
+        && request.resource.data.name.size() <= 80;
+      allow update: if signedIn()
+        && resource.data.uid == request.auth.uid
+        && request.resource.data.keys().hasOnly(['uid', 'name'])
+        && request.resource.data.uid == request.auth.uid
+        && request.resource.data.name is string
+        && request.resource.data.name.size() <= 80;
+      allow delete: if signedIn() && resource.data.uid == request.auth.uid;
+    }
+
+    // songs waiting for the recipient to accept
+    match /shares/{id} {
+      allow create: if signedIn()
+        && request.resource.data.keys().hasOnly(['from', 'fromName', 'to', 'title', 'count', 'payload', 'createdAt'])
+        && request.resource.data.from == request.auth.uid
+        && request.resource.data.fromName is string
+        && request.resource.data.fromName.size() <= 80
+        && request.resource.data.to is string
+        && request.resource.data.to.size() > 0
+        && request.resource.data.title is string
+        && request.resource.data.title.size() <= 200
+        && request.resource.data.count is int
+        && request.resource.data.count > 0
+        && request.resource.data.count <= 200
+        && request.resource.data.payload is string
+        && request.resource.data.payload.size() <= 900000
+        && request.resource.data.createdAt == request.time;
+      allow read, delete: if signedIn()
+        && (resource.data.to == request.auth.uid || resource.data.from == request.auth.uid);
+      allow update: if false;
+    }
+  }
+}
