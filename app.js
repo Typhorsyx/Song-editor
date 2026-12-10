@@ -807,18 +807,6 @@ if(!cfg.v){cfg.v=2;cfg.theme='light';store('cfg',cfg);applyCfg()}
 setTimeout(()=>{
 /* шаблони ремарок */
 Object.assign(D,{remTitle:['Remarks','Ремарки'],remSearch:['Search remarks…','Пошук ремарок…'],catAll:['All','Усі'],catInst:['Instruments','Інструменти'],catDyn:['Dynamics','Динаміка'],catStruct:['Structure','Структура'],catGroove:['Groove','Грув'],catMine:['My phrases','Мої фрази'],remOwn:['✎ Write my own','✎ Написати свою'],remInsert:['Insert','Вставити'],remTyped:['Insert as typed: ','Вставити як є: '],remPick:['Pick one or more','Виберіть одне чи кілька'],remOwnItem:['Add your own…','Додати своє…'],remBars:['How many bars','Скільки тактів'],remSec:['Which section','Яка секція'],remText:['Text','Текст']});
-Object.assign(CMDS,{'bigger':['потужніше','мощнее'],'a little bigger':['трохи потужніше','чуть мощнее'],'a bit bigger':['трохи потужніше','чуть мощнее'],'a little more':['трохи більше','чуть больше'],'keep building':['продовжуємо нарощувати','продолжаем наращивать'],'start building':['починаємо нарощувати','начинаем наращивать'],'continue building':['продовжуємо нарощувати','продолжаем наращивать'],'dynamics down':['знижуємо динаміку','снижаем динамику'],'bring down dynamics':['знижуємо динаміку','снижаем динамику'],'increase dynamics slightly':['трохи посилюємо динаміку','слегка усиливаем динамику'],'gradually grow dynamics':['поступово нарощуємо динаміку','постепенно наращиваем динамику'],'continue increasing intensity':['далі підвищуємо інтенсивність','продолжаем повышать интенсивность'],'medium dynamics':['середня динаміка','средняя динамика'],'full band in':['заходить весь гурт','заходит вся группа'],'full band in gently':['весь гурт заходить м’яко','вся группа заходит мягко'],'full band groove':['весь гурт, грув','вся группа, грув'],'four on the floor':['«чотири на підлогу» (бочка на кожну долю)','«четыре на пол» (бочка на каждую долю)'],'driving kick':['рухлива бочка','напористая бочка'],'full groove':['повний грув','полный грув'],'huge groove':['потужний грув','мощный грув'],'snare hits':['удари малого барабана','удары малого барабана'],'still soft':['ще тихо','ещё тихо'],'kick on 1/4 notes':['бочка на чвертях','бочка на четвертях'],'breakdown on last chord':['спад на останньому акорді','спад на последнем аккорде'],'more layers':['більше шарів','больше слоёв'],'ambient layers':['атмосферні шари','атмосферные слои'],'add light, ambient layers':['додаємо легкі атмосферні шари','добавляем лёгкие атмосферные слои'],'building anticipation':['нарощуємо очікування','нарастает ожидание'],'lots of energy':['багато енергії','много энергии'],'vamp':['вамп','вамп'],'interlude':['програш','проигрыш']});
-Object.assign(TERMS,{'guitars':['гітари','гитары'],'shaker':['шейкер','шейкер'],'piano/keys':['фортепіано/клавіші','фортепиано/клавиши'],'electric guitar swells':['наростання електрогітари (свели)','нарастания электрогитары (свеллы)'],'light drums':['легкі барабани','лёгкие барабаны'],'bass & drums':['бас і барабани','бас и барабаны']});
-const SECTR={Intro:['вступ','вступление'],Verse:['куплет','куплет'],Prechorus:['пре-приспів','пре-припев'],Chorus:['приспів','припев'],Refrain:['рефрен','рефрен'],Bridge:['бридж','бридж'],Interlude:['програш','проигрыш'],Instrumental:['інструментал','инструментал'],Outro:['аутро','аутро'],Ending:['закінчення','окончание']};
-const basePhrase=trPhrase;
-trPhrase=function(x,i){
-  let m;
-  if((m=x.match(/^(?:build to|swell into) (.+)$/))){const s=Object.keys(SECTR).find(k=>k.toLowerCase()===m[1]);if(s)return [x.startsWith('build')?['наростання до: ','нарастание до: ']:['нагнічуємо перед: ','нагнетаем перед: ']][0][i]+SECTR[s][i]}
-  if((m=x.match(/^(.+) in softly$/))){const r=trList(m[1],i);if(r)return ['тихо вступає: ','тихо вступает: '][i]+r}
-  if((m=x.match(/^(.+) plays line$/))){const r=trList(m[1],i);if(r)return ['грає партію: ','играет партию: '][i]+r}
-  if((m=x.match(/^breakdown on last (\d+) bars?$/)))return ['спад на останніх тактах: ','спад на последних тактах: '][i]+m[1];
-  return basePhrase(x,i);
-};
 /* дані: інструменти, готові фрази та шаблони зі змінною */
 const INST=['Guitars','Electric Guitar','muted Electric Guitar','Acoustic Guitar','soft Acoustic Guitar','Piano','Keys','Piano/Keys','Pad','soft Pad','Synth','Synth Bass','Bass','Strings','light Strings','Organ','Drums','Light Drums','Drum Loop','soft Drum Loop','Loop','Tom groove','Light Tom groove','Kick','Shaker','Percussion','Vocals','Choir','Full Band','Bass & Drums','huge swells','Electric Guitar swells','ambient layers','more layers'];
 const SECNAMES=Object.keys(SEC).filter(n=>n!=='Vamp'&&n!=='Tag'&&n!=='Breakdown'&&n!=='Turnaround');
@@ -848,7 +836,7 @@ function remarkPicker(cat='all',q=''){
   [['all','catAll'],...REMCATS,['mine','catMine']].forEach(([id,key])=>cats.append(el('button',{className:cat===id&&!search.value?'on':'',textContent:T(key),onclick:()=>{search.value='';cat=id;draw()}})));
   top.append(cats,el('button',{className:'pickRow',style:'margin-top:8px',textContent:T('remOwn'),onclick:writeOwn}));
   const row=(text,tpl)=>{
-    const tr=cfg.tr?translation(text.replace(TOKEN,'')):null;
+    const tr=cfg.tr?(tpl?trTpl(text):translation(text)):null;
     const b=el('button',{className:'pickRow remRow'+(tpl?' tpl':''),onclick:()=>tpl?openBuilder(text,cat,search.value):insertRemark(text)},el('b',{textContent:tpl?tplLabel(text):text}));
     if(tr)b.append(el('small',{textContent:tr}));return b;
   };
@@ -899,6 +887,7 @@ function openBuilder(tpl,cat,q){
   sheet.append(go);chooser.innerHTML='';chooser.append(sheet);chooser.hidden=false;refresh();
 }
 $('note').onclick=()=>remarkPicker();
+window.__remData={REM,INST,SECNAMES};
 },0);
 
 /* структура в огляді та підказки капо */
@@ -997,50 +986,56 @@ const mapKeys=renderKeys;
 renderKeys=function(){mapKeys();markCapo();if(S.author?.trim())$('pvSub').textContent=S.author.trim()+' · '+$('pvSub').textContent;buildPvMap()};
 
 /* налаштування перегляду: переклад ремарок і крива підсвічування */
-Object.assign(D,{pvOpt:['View settings','Налаштування огляду'],trH:['Translate notes','Переклад ремарок'],trOff:['Off (original)','Вимкнено (оригінал)'],trNet:['Translate unknown phrases online','Перекладати незнайоме онлайн'],trNetNote:['Sends only the note text to the free MyMemory service.','До безкоштовного сервісу MyMemory надсилається лише текст ремарки.'],trHint:['Tap a note in the view to correct its translation.','Торкніться ремарки в огляді, щоб виправити переклад.'],trReset:['Reset','Скинути'],glowH:['Chord light-up','Загоряння акордів'],glowType:['Curve','Крива'],glowLead:['Starts before the chord','Починається до акорду за'],sec:['s','с'],glowHint:['Drag the two dots or paste cubic-bezier values. Left to right is time, bottom to top is brightness.','Перетягніть дві точки або вставте значення cubic-bezier. Зліва направо час, знизу вгору яскравість.'],badCurve:['Enter four numbers, x from 0 to 1','Впишіть чотири числа, x від 0 до 1']});
-/* словник музичних ремарок: [укр, рос] */
-const TERMS={'pad':['пед','пэд'],'pads':['педи','пэды'],'synth bass':['синт-бас','синт-бас'],'bass':['бас','бас'],'bass guitar':['бас-гітара','бас-гитара'],'drums':['барабани','барабаны'],'drum loop':['барабанна петля','барабанная петля'],'loop':['луп','луп'],'tom groove':['грув на томах','грув на томах'],'toms':['томи','томы'],'groove':['грув','грув'],'electric guitar':['електрогітара','электрогитара'],'electric guitars':['електрогітари','электрогитары'],'electric':['електрогітара','электрогитара'],'acoustic guitar':['акустична гітара','акустическая гитара'],'acoustic':['акустика','акустика'],'guitar':['гітара','гитара'],'piano':['фортепіано','фортепиано'],'piano line':['партія фортепіано','партия фортепиано'],'keys':['клавіші','клавиши'],'strings':['струнні','струнные'],'vocals':['вокал','вокал'],'vocal':['вокал','вокал'],'full band':['весь гурт','вся группа'],'band':['гурт','группа'],'kick':['бочка','бочка'],'snare':['малий барабан','малый барабан'],'cymbals':['тарілки','тарелки'],'synth':['синтезатор','синтезатор'],'organ':['орган','орган'],'choir':['хор','хор'],'percussion':['перкусія','перкуссия'],'click':['клік','клик'],'swells':['наростання (свели)','нарастания (свеллы)'],'huge swells':['великі наростання (свели)','большие нарастания (свеллы)'],'everyone':['усі','все']};
-const ADJ={soft:['м’яко','мягко'],light:['легко','легко'],big:['потужно','мощно'],huge:['дуже потужно','очень мощно'],muted:['приглушено','приглушённо'],driving:['з рухом','с движением'],simple:['просто','просто'],full:['повний звук','полный звук'],quiet:['тихо','тихо'],heavy:['важко','тяжело'],ambient:['атмосферно','атмосферно']};
-const CMDS={'dropdown':['стихаємо','затихаем'],'drop down':['стихаємо','затихаем'],'breakdown':['стихаємо (брейкдаун)','затихаем (брейкдаун)'],'build':['наростання','нарастание'],'build up':['наростання','нарастание'],'increase dynamics':['посилюємо динаміку','усиливаем динамику'],'decrease dynamics':['зменшуємо динаміку','уменьшаем динамику'],'all in':['усі вступають','все вступают'],'hold':['тримаємо','держим'],'stop':['стоп','стоп'],'softly':['тихо','тихо'],'repeat':['повтор','повтор'],'a cappella':['акапела','акапелла'],'acapella':['акапела','акапелла']};
-function trItem(x,i){
-  if(TERMS[x])return TERMS[x][i];if(CMDS[x])return CMDS[x][i];
-  const words=x.split(' '),how=[];
-  while(words.length>1&&Object.hasOwn(ADJ,words[0])){how.push(ADJ[words.shift()][i]);const rest=words.join(' ');if(TERMS[rest])return TERMS[rest][i]+' ('+how.join(', ')+')'}
+Object.assign(D,{pvOpt:['View settings','Налаштування огляду'],trH:['Translate notes','Переклад ремарок'],trOff:['Off (original)','Вимкнено (оригінал)'],trNet:['Translate unknown phrases online','Перекладати незнайоме онлайн'],trNetNote:['Only for phrases the built-in dictionary does not know. Sends just the note text to the free MyMemory service; such results are machine translation, shown in italics.','Лише для фраз, яких немає у вбудованому словнику. До безкоштовного сервісу MyMemory надсилається тільки текст ремарки; такий переклад машинний, показується курсивом.'],trAll:['Applies to every identical note.','Застосується до всіх таких самих ремарок.'],trHint:['Tap a note in the view to correct its translation.','Торкніться ремарки в огляді, щоб виправити переклад.'],trReset:['Reset','Скинути'],glowH:['Chord light-up','Загоряння акордів'],glowType:['Curve','Крива'],glowLead:['Starts before the chord','Починається до акорду за'],sec:['s','с'],glowHint:['Drag the two dots or paste cubic-bezier values. Left to right is time, bottom to top is brightness.','Перетягніть дві точки або вставте значення cubic-bezier. Зліва направо час, знизу вгору яскравість.'],badCurve:['Enter four numbers, x from 0 to 1','Впишіть чотири числа, x від 0 до 1']});
+/* переклад ремарок: власні правки → словник (translate.js) → онлайн (за бажанням) */
+const trNorm=RemTr.norm,trKey=src=>cfg.tr+'|'+trNorm(src);
+const trFix=o=>{const r={};for(const k in o){const i=k.indexOf('|');if(i<0)continue;const nk=k.slice(0,i)+'|'+trNorm(k.slice(i+1));if(!(nk in r))r[nk]=o[k]}return r};
+let trMine=trFix(load('trMine',{})),trCache=trFix(load('trCache',{}));
+const CYR=/[а-яіїєґё]/i,trMt=new Set();
+const trUser=()=>x=>trMine[cfg.tr+'|'+x]||null;
+function trLookup(src){
+  if(!cfg.tr||!/[a-z]/i.test(src))return null;const k=trKey(src);
+  if(trMine[k])return {text:trMine[k],kind:'user'};
+  const d=RemTr.translate(src,cfg.tr,trUser());if(d)return {text:d,kind:'dict'};
+  if(cfg.trNet&&trCache[k]&&CYR.test(trCache[k]))return {text:trCache[k],kind:'mt'};
   return null;
 }
-function trList(x,i){const all=x.split(/\s*(?:,|&|\+|\band\b)\s*/).filter(Boolean).map(p=>trItem(p,i));return all.length&&all.every(Boolean)?all.join(', '):null}
-function trPhrase(x,i){
-  if(CMDS[x])return CMDS[x][i];
-  const rules=[[/^add (.+)$/,['додаємо: ','добавляем: ']],[/^(?:breakdown|drop down|dropdown|drop|down) to (.+)$/,['стихаємо, залишається: ','затихаем, остаётся: ']],[/^(?:no) (.+)$/,['без: ','без: ']],[/^(.+) only$/,['тільки: ','только: ']],[/^(.+) in$/,['вступає: ','вступает: ']],[/^(.+) out$/,['виходить: ','уходит: ']]];
-  const bars=x.match(/^(\d+) bars? (.+)$/);if(bars){const r=trPhrase(bars[2],i);return r&&r+' ('+['тактів: ','тактов: '][i]+bars[1]+')'}
-  for(const [re,pre] of rules){const m=x.match(re);if(m){const r=trList(m[1],i);if(r)return pre[i]+r}}
-  return trList(x,i);
+const translation=src=>trLookup(src)?.text||null;
+const trTpl=src=>cfg.tr?RemTr.tpl(src,cfg.tr,trUser()):null;
+/* онлайн: по черзі, з паузами, таймаутом і захистом від лімітів; невдалий запит більше не повторюється */
+const trNet={q:[],busy:false,fails:0,sent:0,asked:new Set(),pause:+load('trPause',0)||0};
+function trOnline(src){
+  const k=trKey(src);
+  if(window.claude||!cfg.trNet||navigator.onLine===false||Date.now()<trNet.pause||trNet.asked.has(k)||trNet.sent>=60||src.length>200)return;
+  trNet.asked.add(k);trNet.q.push({k,src,lang:cfg.tr});trNet.sent++;trNetRun();
 }
-function trDict(src,lang){
-  const i=lang==='ru'?1:0,x=src.toLowerCase().replace(/[.!]+$/,'').replace(/\s+/g,' ').trim();
-  let r=trPhrase(x,i);
-  if(!r){const parts=x.split(/\s*[,;]\s*/);if(parts.length>1){const all=parts.map(p=>trPhrase(p,i));if(all.every(Boolean))r=all.join(', ')}}
-  return r?r[0].toUpperCase()+r.slice(1):null;
-}
-let trMine=load('trMine',{}),trCache=load('trCache',{});
-const trAsked=new Set(),trKey=src=>cfg.tr+'|'+src.toLowerCase();
-function translation(src){
-  if(!cfg.tr||!/[a-z]/i.test(src))return null;const k=trKey(src);
-  return trMine[k]||trDict(src,cfg.tr)||trCache[k]||null;
-}
-async function trOnline(src){
-  const k=trKey(src),lang=cfg.tr;if(trAsked.has(k)||window.claude||!cfg.trNet||navigator.onLine===false)return;trAsked.add(k);
-  try{
-    const q=new URLSearchParams({q:src.slice(0,450),langpair:'en|'+lang}),d=await (await fetch('https://api.mymemory.translated.net/get?'+q)).json();
-    const text=d?.responseData?.translatedText;
-    if(+d.responseStatus!==200||d.quotaFinished||!text)throw 0;
-    trCache[k]=String(text).slice(0,600);store('trCache',trCache);applyTr();
-  }catch(e){trAsked.delete(k)}
+async function trNetRun(){
+  if(trNet.busy)return;trNet.busy=true;
+  while(trNet.q.length&&cfg.trNet&&Date.now()>=trNet.pause){
+    const {k,src,lang}=trNet.q.shift(),ac=new AbortController(),to=setTimeout(()=>ac.abort(),8000);
+    try{
+      const r=await fetch('https://api.mymemory.translated.net/get?'+new URLSearchParams({q:src,langpair:'en|'+lang}),{signal:ac.signal});
+      if(r.status===429||r.status===403)throw 'limit';
+      if(!r.ok)throw 'http';
+      const d=await r.json(),text=String(d?.responseData?.translatedText||'').trim();
+      if(d.quotaFinished||/MYMEMORY|QUERY LENGTH|INVALID|PLEASE SELECT/i.test(text))throw 'limit';
+      if(+d.responseStatus!==200||!text||!CYR.test(text)||text.toLowerCase()===src.toLowerCase()||text.length>src.length*4+20)throw 'bad';
+      trCache[k]=text.slice(0,300);trNet.fails=0;
+      const keys=Object.keys(trCache);if(keys.length>300)keys.slice(0,keys.length-300).forEach(x=>delete trCache[x]);
+      store('trCache',trCache);applyTr();
+    }catch(e){
+      if(e==='limit'){trNet.pause=Date.now()+36e5;store('trPause',trNet.pause)}
+      else if(e!=='bad'&&++trNet.fails>=3){trNet.pause=Date.now()+3e5;trNet.fails=0}
+    }finally{clearTimeout(to)}
+    await new Promise(r=>setTimeout(r,800));
+  }
+  trNet.busy=false;
 }
 function applyTr(){
   $('pvBody').querySelectorAll('.ln.n').forEach(d=>{
-    const src=d.dataset.src??(d.dataset.src=d.textContent),r=translation(src);
-    d.textContent=r||src;d.classList.toggle('tap',!!cfg.tr);if(!r&&cfg.tr&&/[a-z]/i.test(src))trOnline(src);
+    const src=d.dataset.src??(d.dataset.src=d.textContent),r=trLookup(src);
+    d.textContent=r?r.text:src;d.classList.toggle('tap',!!cfg.tr);d.classList.toggle('mt',r?.kind==='mt');
+    if(!r&&cfg.tr&&/[a-z]/i.test(src))trOnline(src);
   });
 }
 $('pvBody').addEventListener('click',e=>{
@@ -1048,7 +1043,7 @@ $('pvBody').addEventListener('click',e=>{
   const open=d.nextElementSibling?.classList.contains('trEdit');$('pvBody').querySelectorAll('.trEdit').forEach(x=>x.remove());if(open)return;
   const src=d.dataset.src,k=trKey(src),input=el('input',{value:translation(src)||src,maxLength:600});
   const done=v=>{if(v)trMine[k]=v;else delete trMine[k];store('trMine',trMine);box.remove();applyTr()};
-  const box=el('div',{className:'trEdit'},el('div',{textContent:src}),input,el('div',{className:'row'},el('button',{className:'on',textContent:T('saveName'),onclick:()=>done(input.value.trim())}),el('button',{textContent:T('trReset'),onclick:()=>done('')}),el('button',{textContent:T('cancel'),onclick:()=>box.remove()})));
+  const box=el('div',{className:'trEdit'},el('div',{textContent:src}),input,el('small',{textContent:T('trAll')}),el('div',{className:'row'},el('button',{className:'on',textContent:T('saveName'),onclick:()=>done(input.value.trim())}),el('button',{textContent:T('trReset'),onclick:()=>done('')}),el('button',{textContent:T('cancel'),onclick:()=>box.remove()})));
   d.after(box);
 });
 const baseKeys=renderKeys;
@@ -1113,7 +1108,7 @@ $('pvOptClose').onclick=closeOpt;$('pvOpt').onclick=e=>{if(e.target===$('pvOpt')
 document.addEventListener('keydown',e=>{if(e.key==='Escape')closeOpt()});
 
 /* списки на служіння */
-const VERSION='2.3';
+const VERSION='2.4';
 renderNotes();
 const gearBar=renderBar;
 renderBar=function(){gearBar();const has=!!au.getAttribute('src');$('auGear').hidden=!has;if(!has)$('auOpt').hidden=true};

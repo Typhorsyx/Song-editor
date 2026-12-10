@@ -152,7 +152,6 @@ function showSend(f){
 }
 async function sendTo(f,chosen){
   const songs=sorted().filter(e=>chosen.has(e.id));if(!songs.length)return say(T('noneSel'));
-  if(songs.length>200)return say(T('fbTooBig'));
   const slim=songs.map(e=>({text:e.text,notes:e.notes,key:e.key,sync:{...e.sync,keys:undefined,bak:undefined}}));
   const payload=JSON.stringify({app:'song-editor',v:1,songs:slim});
   if(new Blob([payload]).size>900000)return say(T('fbTooBig'));
