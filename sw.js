@@ -1,4 +1,4 @@
-const CACHE='song-editor-v1.9';
+const CACHE='song-editor-v2.0';
 const FILES=['./','index.html','manifest.webmanifest','icon-192.png','icon-512.png','apple-touch-icon.png'];
 self.addEventListener('install',e=>{self.skipWaiting();e.waitUntil(caches.open(CACHE).then(c=>c.addAll(FILES)))});
 self.addEventListener('activate',e=>e.waitUntil(caches.keys().then(k=>Promise.all(k.filter(n=>n.startsWith('song-editor-')&&n!==CACHE).map(n=>caches.delete(n)))).then(()=>clients.claim())));
