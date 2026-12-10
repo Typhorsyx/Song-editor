@@ -1539,7 +1539,7 @@ $('pvOptClose').onclick=closeOpt;$('pvOpt').onclick=e=>{if(e.target===$('pvOpt')
 document.addEventListener('keydown',e=>{if(e.key==='Escape')closeOpt()});
 
 /* списки на служіння */
-const VERSION='2.1';
+const VERSION='2.2';
 renderNotes();
 const gearBar=renderBar;
 renderBar=function(){gearBar();const has=!!au.getAttribute('src');$('auGear').hidden=!has;if(!has)$('auOpt').hidden=true};
@@ -2137,7 +2137,7 @@ Object.assign(D,{
   aiPick:['Choose photos…','Обрати фото…'],aiRun:['Recognize','Розпізнати'],aiNoKey:['Enter the API key first','Спочатку введіть API-ключ'],aiNoImg:['Choose at least one photo','Оберіть хоча б одне фото'],
   aiWait:['Recognizing…','Розпізнаю…'],aiBad:['Could not read the answer. Try again or another model.','Не вдалося розібрати відповідь. Спробуйте ще раз або іншу модель.'],aiErr:['Error: ','Помилка: '],
   aiFiles:['photos: ','фото: '],aiOver:['Replace existing chords','Замінити наявні акорди'],aiOverNote:['Off: sections that already have chords stay unchanged.','Вимкнено: секції, де вже є акорди, не чіпаю.'],
-  aiApply:['Apply to current song','Застосувати до поточної пісні'],aiCheck:['Check the result and fix it if needed:','Перевірте результат і за потреби виправте:'],aiDone:['Applied. Undo is available.','Застосовано. Можна скасувати (Undo).'],aiMeta:['Also fill key, tempo and time signature','Також заповнити тональність, темп і розмір']
+  aiApply:['Apply to current song','Застосувати до поточної пісні'],aiCheck:['Check the result and fix it if needed:','Перевірте результат і за потреби виправте:'],aiDone:['Applied. Undo is available.','Застосовано. Можна скасувати (Undo).'],aiExp:['Write repeats as separate sections (Chorus ×2 → two Choruses)','Повтори окремими секціями (Chorus ×2 → два Chorus)'],aiMeta:['Also fill key, tempo and time signature','Також заповнити тональність, темп і розмір']
 });
 const AI_DEF={claude:'claude-sonnet-5-5',openai:'gpt-4o',gemini:'gemini-3.5-flash-lite',compat:'google/gemini-2.5-flash'};
 const AI_NAMES={claude:'Claude (Anthropic)',openai:'OpenAI',gemini:'Gemini (Google)',compat:'OpenRouter / OpenAI-compatible'};
@@ -2147,8 +2147,8 @@ const AI_PROMPT=`You read photos of a band/worship song chart: a structure map (
 {"title":"","artist":"","key":"D","bpm":68,"time":"4/4","sections":[{"name":"Intro","number":"","repeat":1,"remarks":["Piano, Pad & soft Brass"],"chords":["D/A Bm7 G","D/A Bm7 G"]}]}
 Rules:
 - "sections" in playing order. "name" is one of: Intro, Verse, Prechorus, Chorus, Refrain, Bridge, Interlude, Instrumental, Turnaround, Breakdown, Vamp, Tag, Outro, Ending.
-- Badges: I=Intro, V=Verse, Pc=Prechorus, C=Chorus, Rf=Refrain, B=Bridge, It=Interlude, Is=Instrumental, Ta=Turnaround, Bd=Breakdown, Vp=Vamp, Tg=Tag, O=Outro, E=Ending. A digit written after the letters (V1, V2) is "number". A small circled digit on the badge is the repeat count ("repeat"); otherwise 1.
-- Merge data from all photos by section order. If the same section occurs several times, list each occurrence separately, in order, each with its own chords and remarks.
+- Badges: I=Intro, V=Verse, Pc=Prechorus, C=Chorus, Rf=Refrain, B=Bridge, It=Interlude, Is=Instrumental, Ta=Turnaround, Bd=Breakdown, Vp=Vamp, Tg=Tag, O=Outro, E=Ending. A digit written after the letters (V1, V2) is "number". A small circled digit on the badge is the repeat count ("repeat"); otherwise 1. The structure map is the authority for order and repeats. An empty duplicate frame in the chart or an empty row in the remarks page just means that the section repeats: do NOT add it as a separate entry, raise "repeat" instead. Remarks rows follow the same order as the badges (one row per played occurrence): put each remark on the occurrence it belongs to.
+- Merge data from all photos by section order. If the same section occurs several times with different content, list each occurrence separately, in order, each with its own chords and remarks.
 - "chords": one string per chord row of that section, chords separated by single spaces. Use plain ASCII: # and b (not ♯ ♭), Bm7 (not Bm⁷), Aadd4, Gsus2, G2, slash chords like D/F#. Never invent chords; if unreadable, skip it. Use [] if the section has no chords.
 - "remarks": the section's notes/instructions exactly as written (original language), one array item per line. Do not include the section name. Use [] if none.
 - Unknown values: "" (text) or null (bpm). Key like "D" or "Bm".`;
@@ -2187,28 +2187,36 @@ function aiParse(text){
   }
   return {pre,secs};
 }
-function aiBuild(ai,text,over){
+function aiBuild(ai,text,over,expand){
   const {pre,secs}=aiParse(text),used=new Set(),out=[];
   const clean=s=>String(s||'').replace(/\s+/g,' ').trim();
   const norm=n=>{const k=Object.keys(SEC).find(x=>x.toLowerCase()===clean(n).toLowerCase().replace(/[- ]/g,''));return k};
   if(pre.join('').trim())out.push(pre.join('\n').trim());
   for(const s of ai.sections||[]){
     const name=norm(s.name);if(!name)continue;
-    const num=String(s.number||'').replace(/\D/g,''),rep=Math.max(1,Math.min(9,Math.round(+s.repeat)||1));
-    const head='['+name+(num?' '+num:'')+(rep>1?' ×'+rep:'')+']';
-    let ex=secs.find((x,i)=>!used.has(i)&&x.name===name&&x.num===num)||secs.find((x,i)=>!used.has(i)&&x.name===name&&(!num||!x.num));
-    if(ex)used.add(secs.indexOf(ex));
+    const num=String(s.number||'').replace(/\D/g,''),rep=Math.max(1,Math.min(9,Math.round(+s.repeat)||1)),times=expand?rep:1;
+    const head='['+name+(num?' '+num:'')+(!expand&&rep>1?' ×'+rep:'')+']';
     const rem=(s.remarks||[]).map(clean).filter(Boolean).map(r=>'! '+r),rows=(s.chords||[]).map(r=>AI_SUP(clean(r))).filter(Boolean);
-    let body=ex?ex.lines.map(l=>l.trim()).filter(Boolean):[],oldRem=body.filter(l=>l[0]==='!');body=body.filter(l=>l[0]!=='!');
-    const hasCh=body.some(l=>l.includes('['));
-    if(hasCh&&over)body=body.filter(l=>!AI_CHORDROW.test(l)).map(l=>l.replace(/\[[^\]]*\]/g,'').replace(/\s+/g,' ').trim()).filter(Boolean);
-    if(!hasCh||over){
-      const cr=rows.map(r=>r.split(' ').map(c=>'['+c+']').join(' '));
-      if(!body.length)body=cr;
-      else if(cr.length===body.length)body=body.flatMap((l,i)=>[cr[i],l]);
-      else body=[...cr,...body];
+    let first=null;
+    for(let n=0;n<times;n++){
+      let ex=secs.find((x,i)=>!used.has(i)&&x.name===name&&x.num===num)||secs.find((x,i)=>!used.has(i)&&x.name===name&&(!num||!x.num));
+      if(ex)used.add(secs.indexOf(ex));
+      let body=ex?ex.lines.map(l=>l.trim()).filter(Boolean):[],oldRem=body.filter(l=>l[0]==='!');body=body.filter(l=>l[0]!=='!');
+      if(!ex&&first)body=[...first];   /* повтор без власного тексту — копія першого входження */
+      else{
+        const hasCh=body.some(l=>l.includes('['));
+        if(hasCh&&over)body=body.filter(l=>!AI_CHORDROW.test(l)).map(l=>l.replace(/\[[^\]]*\]/g,'').replace(/\s+/g,' ').trim()).filter(Boolean);
+        if(!hasCh||over){
+          const cr=rows.map(r=>r.split(' ').map(c=>'['+c+']').join(' '));
+          if(!body.length)body=cr;
+          else if(cr.length===body.length)body=body.flatMap((l,i)=>[cr[i],l]);
+          else body=[...cr,...body];
+        }
+      }
+      if(!first)first=body;
+      /* ремарки зі сторінки — лише для першого входження; у копій лишаються їхні власні */
+      out.push([head,...(n?oldRem:(rem.length?rem:oldRem)),...body].join('\n'));
     }
-    out.push([head,...(rem.length?rem:oldRem),...body].join('\n'));
   }
   secs.forEach((x,i)=>{if(!used.has(i))out.push([x.head,...x.lines.map(l=>l.trim()).filter(Boolean)].join('\n'))});
   return format(out.join('\n\n'));
@@ -2232,13 +2240,13 @@ function showAi(){
   model.oninput=()=>{aiCfg.model[aiCfg.p]=model.value;saveCfg()};key.oninput=()=>{aiCfg.key[aiCfg.p]=key.value;saveCfg()};base.oninput=()=>{aiCfg.base=base.value;saveCfg()};
   const file=el('input',{type:'file',accept:'image/*',multiple:true,hidden:true}),info=el('small',{}),status=el('small',{}),out=el('div',{});
   file.onchange=()=>{files=[...file.files].slice(0,8);info.textContent=files.length?T('aiFiles')+files.map(f=>f.name).join(', '):''};
-  const over=el('input',{type:'checkbox'}),meta=el('input',{type:'checkbox',checked:true});
+  const over=el('input',{type:'checkbox'}),exp=el('input',{type:'checkbox',checked:true}),meta=el('input',{type:'checkbox',checked:true});
   const run=el('button',{className:'on',textContent:T('aiRun')});
   run.onclick=async()=>{
     if(!(aiCfg.key[aiCfg.p]||'').trim())return say(T('aiNoKey'));if(!files.length)return say(T('aiNoImg'));
     run.disabled=true;out.innerHTML='';status.textContent=T('aiWait');
     try{
-      const ai=await aiAsk(await Promise.all(files.map(f=>aiImage(f)))),area=el('textarea',{value:aiBuild(ai,t.value,over.checked),style:'height:260px'});
+      const ai=await aiAsk(await Promise.all(files.map(f=>aiImage(f)))),area=el('textarea',{value:aiBuild(ai,t.value,over.checked,exp.checked),style:'height:260px'});
       status.textContent=T('aiCheck');
       const ok=el('button',{className:'on',textContent:T('aiApply'),onclick:()=>{
         snap();t.value=area.value;t.setSelectionRange(0,0);record();if(meta.checked)aiMeta(ai);snap();closeLib();say(T('aiDone'))}});
@@ -2249,7 +2257,7 @@ function showAi(){
   box.append(ioButton('back',()=>io()),el('div',{className:'row'},el('b',{textContent:T('aiTitle')})),el('div',{className:'row'},prov),model,key,base,el('small',{textContent:T('aiKeyNote')}),
     el('div',{className:'row'},ioButton('aiPick',()=>file.click(),'on')),file,info,
     el('label',{className:'opt'},el('span',{textContent:T('aiOver')}),over),el('small',{textContent:T('aiOverNote')}),
-    el('label',{className:'opt'},el('span',{textContent:T('aiMeta')}),meta),el('div',{className:'row'},run),status,out);
+    el('label',{className:'opt'},el('span',{textContent:T('aiExp')}),exp),el('label',{className:'opt'},el('span',{textContent:T('aiMeta')}),meta),el('div',{className:'row'},run),status,out);
   fill();
 }
 {const b=el('button',{id:'aiBtn',onclick:showAi});$('ioRow').append(b);const lab=()=>b.textContent=T('aiBtn');lab();$('libBtn').addEventListener('click',lab);$('lang').addEventListener('change',lab)}
