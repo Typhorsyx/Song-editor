@@ -1,19 +1,32 @@
-# Song Editor Desktop (Electron, Windows)
+# Song Editor Android (Capacitor)
 
-Веб-застосунок лежить у папці `app/` (копія v2.4). Запускається з власного origin `app://song`, дані (пісні, налаштування) зберігаються локально.
+Обёртка веб-приложения Song Editor v2.4 в APK. appId: `com.typhorsyx.songeditor`.
+Без входа через Google (cloud.js не включён). Песни и перевод ремарок работают офлайн.
+Экспорт песен открывает системное окно «Поделиться» (Диск, Файлы, мессенджеры).
 
-## Зібрати .exe (PowerShell, потрібен Node.js 20+)
-    cd путь\к\song-editor-desktop
-    npm install        # один раз, качає Electron
-    npm start          # перевірити вікно
-    npm run dist       # збирає dist\Song-Editor-2.4.0-nsis.exe (інсталятор) і ...-portable.exe
+## Структура
+- `www/` копия веб-файлов (создаётся `sync-web.js`)
+- `android/` нативный проект Android (иконки, название, подпись уже настроены)
+- `android-bridge.js` сохранение экспорта на Android
+- `tests/check.js` проверки (синтаксис JS, состав www, версия)
 
-## Оновити застосунок новою версією сайту
-    node sync-web.js "D:\путь\к\Song_Editor"
-Потім змініть `version` у package.json і знову `npm run dist`.
+## Сборка APK через GitHub (ничего ставить не нужно)
+    cd D:\Documents\Projects\Song_Editor_Android
+    git init
+    git add .
+    git commit -m "Song Editor Android 2.4.0"
+    git branch -M main
+    git remote add origin https://github.com/ВАШ_ЛОГИН/song-editor-android.git
+    git push -u origin main
+Потом на GitHub: Actions > Build Android APK > Run workflow. Через 5-8 минут APK в Artifacts (song-editor-apk).
+Либо тег: `git tag v2.4.0; git push --tags`, APK появится в Releases.
 
-## Збірка на GitHub
-Залийте проект у репозиторій і створіть тег: `git tag v2.4.0; git push --tags`. Workflow `.github/workflows/build.yml` збере .exe на windows-latest і додасть у Releases.
+## Обновить веб-часть
+    node sync-web.js "D:\Documents\Projects\Song_Editor\app"
+    npm test
+Без аргумента берётся `..\Song_Editor\app`. Потом поднимите версию в `package.json` и `android\app\build.gradle` (versionName, versionCode) и сделайте commit и push.
 
-## Обмеження
-Вхід через Google (Firebase) у вікні Electron не працює: Google блокує вхід у вбудованих браузерах, а адреса app://song не в списку дозволених доменів Firebase. Решта працює без інтернету.
+## Локально (если поставите Android Studio)
+    npm install
+    npm run cap
+    npm run open

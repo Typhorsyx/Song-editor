@@ -1,57 +1,24 @@
 {
-  "name": "song-editor-desktop",
+  "name": "song-editor-android",
   "productName": "Song Editor",
   "version": "2.4.0",
-  "description": "Song Editor: desktop wrapper (Electron)",
-  "main": "main.js",
+  "description": "Song Editor: Android wrapper (Capacitor)",
+  "private": true,
   "author": "Typhorsyx",
   "license": "UNLICENSED",
   "scripts": {
-    "start": "electron .",
     "sync": "node sync-web.js",
-    "dist": "electron-builder --win --x64 --publish never"
+    "cap": "node sync-web.js && npx cap sync android",
+    "test": "node tests/check.js",
+    "open": "npx cap open android"
+  },
+  "dependencies": {
+    "@capacitor/android": "^8.3.8",
+    "@capacitor/core": "^8.3.8",
+    "@capacitor/filesystem": "^8.0.0",
+    "@capacitor/share": "^8.0.0"
   },
   "devDependencies": {
-    "electron": "^33.2.0",
-    "electron-builder": "^25.1.8"
-  },
-  "build": {
-    "appId": "com.typhorsyx.songeditor",
-    "productName": "Song Editor",
-    "files": [
-      "main.js",
-      "app/**/*"
-    ],
-    "directories": {
-      "buildResources": "build",
-      "output": "dist"
-    },
-    "win": {
-      "target": [
-        {
-          "target": "nsis",
-          "arch": [
-            "x64"
-          ]
-        },
-        {
-          "target": "portable",
-          "arch": [
-            "x64"
-          ]
-        }
-      ],
-      "icon": "build/icon.png"
-    },
-    "nsis": {
-      "oneClick": false,
-      "allowToChangeInstallationDirectory": true,
-      "perMachine": false
-    },
-    "artifactName": "Song-Editor-${version}-setup.${ext}",
-    "portable": { "artifactName": "Song-Editor-${version}-portable.${ext}" }
-  },
-  "allowScripts": {
-    "electron@33.4.11": true
+    "@capacitor/cli": "^8.3.8"
   }
 }
