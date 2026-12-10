@@ -1539,7 +1539,7 @@ $('pvOptClose').onclick=closeOpt;$('pvOpt').onclick=e=>{if(e.target===$('pvOpt')
 document.addEventListener('keydown',e=>{if(e.key==='Escape')closeOpt()});
 
 /* списки на служіння */
-const VERSION='2.0';
+const VERSION='2.1';
 renderNotes();
 const gearBar=renderBar;
 renderBar=function(){gearBar();const has=!!au.getAttribute('src');$('auGear').hidden=!has;if(!has)$('auOpt').hidden=true};
@@ -2139,7 +2139,7 @@ Object.assign(D,{
   aiFiles:['photos: ','фото: '],aiOver:['Replace existing chords','Замінити наявні акорди'],aiOverNote:['Off: sections that already have chords stay unchanged.','Вимкнено: секції, де вже є акорди, не чіпаю.'],
   aiApply:['Apply to current song','Застосувати до поточної пісні'],aiCheck:['Check the result and fix it if needed:','Перевірте результат і за потреби виправте:'],aiDone:['Applied. Undo is available.','Застосовано. Можна скасувати (Undo).'],aiMeta:['Also fill key, tempo and time signature','Також заповнити тональність, темп і розмір']
 });
-const AI_DEF={claude:'claude-sonnet-5-5',openai:'gpt-4o',gemini:'gemini-2.5-flash',compat:'google/gemini-2.5-flash'};
+const AI_DEF={claude:'claude-sonnet-5-5',openai:'gpt-4o',gemini:'gemini-3.5-flash-lite',compat:'google/gemini-2.5-flash'};
 const AI_NAMES={claude:'Claude (Anthropic)',openai:'OpenAI',gemini:'Gemini (Google)',compat:'OpenRouter / OpenAI-compatible'};
 const AI_BASE={openai:'https://api.openai.com/v1',compat:'https://openrouter.ai/api/v1'};
 const aiCfg=Object.assign({p:'claude',key:{},model:{},base:AI_BASE.compat},load('ai',{}));
