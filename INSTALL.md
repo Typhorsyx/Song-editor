@@ -1,5 +1,7 @@
 # Song Editor: install guide / інструкція
 
+Files / Файли: index.html (page), style.css (design), app.js (editor), cloud.js (sharing), ai-import.js (import from photos), pwa.js + sw.js (offline), manifest + icons. Upload ALL of them / Завантажуйте ВСІ.
+
 ## English
 Upload
 1. Unzip this archive on your phone or PC.
