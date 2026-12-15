@@ -1,7 +1,7 @@
 {
   "name": "song-editor",
   "productName": "Song Editor",
-  "version": "2.4.0",
+  "version": "2.4.2",
   "description": "Song Editor: song editor for Windows (Electron) and Android (Capacitor)",
   "main": "main.js",
   "private": true,
@@ -33,10 +33,29 @@
   "build": {
     "appId": "com.typhorsyx.songeditor",
     "productName": "Song Editor",
-    "files": ["main.js", "app/**/*"],
-    "directories": { "buildResources": "build", "output": "dist" },
+    "files": [
+      "main.js",
+      "app/**/*"
+    ],
+    "directories": {
+      "buildResources": "build",
+      "output": "dist"
+    },
     "win": {
-      "target": [{ "target": "nsis", "arch": ["x64"] }, { "target": "portable", "arch": ["x64"] }],
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        },
+        {
+          "target": "portable",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
       "icon": "build/icon.png"
     },
     "nsis": {
@@ -45,6 +64,8 @@
       "perMachine": false,
       "artifactName": "Song-Editor-${version}-setup.${ext}"
     },
-    "portable": { "artifactName": "Song-Editor-${version}-portable.${ext}" }
+    "portable": {
+      "artifactName": "Song-Editor-${version}-portable.${ext}"
+    }
   }
 }
