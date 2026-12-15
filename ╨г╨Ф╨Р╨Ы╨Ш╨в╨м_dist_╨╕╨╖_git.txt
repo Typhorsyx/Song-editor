@@ -1,3 +1,0 @@
-В репозитории раньше лежали файлы dist/ (blockmap и т.п.). Теперь dist/ в .gitignore.
-Один раз выполни в папке проекта (PowerShell):
-git rm -r --cached dist
