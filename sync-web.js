@@ -11,7 +11,7 @@ if (!fs.existsSync(path.join(src, 'index.html'))) {
 
 // cloud.js (Google sign-in / Firebase) is left out: sign-in does not work in the Android WebView yet.
 // sw.js is left out: the files are already inside the APK, so the service worker is not needed.
-const COPY = ['style.css', 'app.js', 'translate.js', 'ai-import.js', 'manifest.webmanifest',
+const COPY = ['style.css', 'app.js', 'translate.js', 'ai-import.js', 'backup.js', 'manifest.webmanifest',
               'icon-192.png', 'icon-512.png', 'apple-touch-icon.png'];
 const REQUIRED = ['index.html', 'style.css', 'app.js', 'translate.js', 'pwa.js', 'android-bridge.js'];
 

@@ -4,7 +4,7 @@
 const fs = require('fs'), path = require('path');
 const src = path.resolve(process.argv[2] || __dirname);
 if (!fs.existsSync(path.join(src, 'index.html'))) { console.error('index.html not found in: ' + src); process.exit(1); }
-const FILES = ['index.html', 'style.css', 'app.js', 'translate.js', 'cloud.js', 'ai-import.js', 'pwa.js', 'sw.js',
+const FILES = ['index.html', 'style.css', 'app.js', 'translate.js', 'cloud.js', 'ai-import.js', 'backup.js', 'pwa.js', 'sw.js',
                'manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'apple-touch-icon.png'];
 const dst = path.join(__dirname, 'app');
 fs.mkdirSync(dst, { recursive: true });
