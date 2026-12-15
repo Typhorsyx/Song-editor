@@ -1,7 +1,6 @@
 name: Build Windows
+# Temporarily manual only: the Windows (Electron) wrapper is being set up in stage 2.
 on:
-  push:
-    tags: ['v*']
   workflow_dispatch:
 jobs:
   win:

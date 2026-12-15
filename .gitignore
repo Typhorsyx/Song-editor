@@ -1,1 +1,9 @@
 node_modules/
+dist/
+.env
+*.log
+logs/
+*.jks
+android/.idea/
+android/.gradle/
+android/local.properties

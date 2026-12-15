@@ -1,0 +1,80 @@
+#!/usr/bin/env node
+'use strict';
+// Usage: npm run release -- patch|minor|major|1.2.3
+// Bumps the version in package.json, package-lock.json and android/app/build.gradle,
+// commits, tags vX.Y.Z and pushes. The tag starts the GitHub Actions workflows
+// (.github/workflows), which build the apps and attach them to the GitHub Release.
+const fs = require('node:fs');
+const path = require('node:path');
+const { execFileSync } = require('node:child_process');
+
+const root = path.resolve(__dirname, '..');
+const GRADLE = 'android/app/build.gradle';
+
+// On Windows only npm (npm.cmd) needs a shell; git must NOT go through one, or a message
+// like "Release v1.1.0" is split into separate arguments.
+const needsShell = (cmd) => process.platform === 'win32' && cmd === 'npm';
+const run = (cmd, args, opts = {}) => execFileSync(cmd, args, { stdio: 'inherit', shell: needsShell(cmd), cwd: root, ...opts });
+const out = (cmd, args) => execFileSync(cmd, args, { encoding: 'utf8', shell: needsShell(cmd), cwd: root }).trim();
+
+const bump = process.argv[2];
+if (!bump || !/^(patch|minor|major|\d+\.\d+\.\d+)$/.test(bump)) {
+  console.error('Usage: npm run release -- patch|minor|major|1.2.3');
+  process.exit(1);
+}
+if (out('git', ['status', '--porcelain'])) {
+  console.error('Working tree is not clean: commit or stash your changes first.');
+  process.exit(1);
+}
+const branch = out('git', ['rev-parse', '--abbrev-ref', 'HEAD']);
+console.log(`Releasing from branch ${branch}`);
+
+const files = ['package.json', 'package-lock.json'];
+const gradlePath = path.join(root, GRADLE);
+const hasGradle = fs.existsSync(gradlePath);
+const gradleBefore = hasGradle ? fs.readFileSync(gradlePath, 'utf8') : null;
+const revert = () => {
+  run('git', ['checkout', '--', ...files]);
+  if (hasGradle) fs.writeFileSync(gradlePath, gradleBefore);
+};
+
+run('npm', ['version', bump, '--no-git-tag-version']);
+const version = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8')).version;
+const tag = `v${version}`;
+if (out('git', ['tag', '--list', tag])) {
+  console.error(`Tag ${tag} already exists.`);
+  revert();
+  process.exit(1);
+}
+
+// Android: versionName = 1.2.3, versionCode = 1*10000 + 2*100 + 3 = 10203 (always grows with the version)
+if (hasGradle) {
+  const [ma, mi, pa] = version.split('-')[0].split('.').map(Number);
+  const code = ma * 10000 + mi * 100 + pa;
+  let g = gradleBefore;
+  const next = g
+    .replace(/versionName\s+"[^"]*"/, `versionName "${version}"`)
+    .replace(/versionCode\s+\d+/, `versionCode ${code}`);
+  if (next === g && !g.includes(`versionName "${version}"`)) {
+    console.error(`Could not update versionName/versionCode in ${GRADLE}.`);
+    revert();
+    process.exit(1);
+  }
+  fs.writeFileSync(gradlePath, next);
+  files.push(GRADLE);
+  console.log(`Android: versionName ${version}, versionCode ${code}`);
+}
+
+run('git', ['add', ...files]);
+run('git', ['commit', '-m', `Release ${tag}`]);
+run('git', ['tag', '-a', tag, '-m', `Song Editor ${tag}`]);
+run('git', ['push', 'origin', branch]);
+run('git', ['push', 'origin', tag]);
+
+let repo = 'Typhorsyx/Song-editor';
+try {
+  const m = out('git', ['remote', 'get-url', 'origin']).match(/github\.com[:/](.+?)(?:\.git)?$/);
+  if (m) repo = m[1];
+} catch { /* keep default */ }
+console.log(`\nDone. GitHub Actions is now building ${tag}; the Release appears in a few minutes:`);
+console.log(`https://github.com/${repo}/releases`);

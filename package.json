@@ -10,7 +10,9 @@
     "sync": "node sync-web.js",
     "cap": "node sync-web.js && npx cap sync android",
     "test": "node tests/check.js",
-    "open": "npx cap open android"
+    "open": "npx cap open android",
+    "release": "node scripts/release.js",
+    "clean": "node scripts/clean.js"
   },
   "dependencies": {
     "@capacitor/android": "^8.3.8",
