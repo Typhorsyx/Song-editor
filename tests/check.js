@@ -79,6 +79,16 @@ ok(png.readUInt32BE(16) >= 256 && png.readUInt32BE(20) >= 256, 'build/icon.png i
   }
 }
 
+// 3d. security settings that must not regress
+{
+  const main = rd('main.js'), man = rd('android/app/src/main/AndroidManifest.xml'), fp = rd('android/app/src/main/res/xml/file_paths.xml');
+  ok(/contextIsolation: true/.test(main) && /nodeIntegration: false/.test(main) && /sandbox: true/.test(main), 'main.js: contextIsolation, no nodeIntegration, sandbox');
+  ok(/Content-Security-Policy/.test(main) && /script-src 'self'/.test(main) && !/script-src[^"]*unsafe-inline/.test(main), 'main.js: CSP without unsafe-inline scripts');
+  ok(/setPermissionRequestHandler/.test(main), 'main.js: device permissions are denied by default');
+  ok(!/external-path/.test(fp), 'file_paths.xml: no access to external storage');
+  ok(/usesCleartextTraffic="false"/.test(man), 'AndroidManifest: cleartext traffic off');
+}
+
 // 4. the bridge: simulated Android run
 const sandbox = { calls: [] };
 global.window = sandbox; global.HTMLAnchorElement = function () {};
