@@ -39,7 +39,7 @@
 Скрипт сам: поднимает версию в `package.json`, `package-lock.json` и `android/app/build.gradle` (versionName и versionCode: 2.5.0 → 20500), делает коммит `Release v2.5.0`, ставит тег `v2.5.0` и пушит коммит и тег на GitHub.
 Тег запускает GitHub Actions (`.github/workflows`), они собирают приложение и прикладывают файлы к Release на странице `https://github.com/Typhorsyx/Song-editor/releases`.
 Перед запуском все изменения должны быть закоммичены (`git status` чистый), иначе скрипт остановится.
-По тегу один workflow `.github/workflows/release.yml` собирает Windows-установщик и portable-версию (`Song-Editor-X-nsis.exe`, `Song-Editor-X-portable.exe`) и Android APK (`Song-Editor-X.apk`) и прикладывает их к Release. Если тест (`npm test`) или одна из сборок упадёт, релиз не публикуется. Кнопка «Run workflow» на вкладке Actions собирает файлы в Artifacts, но ничего не публикует.
+По тегу один workflow `.github/workflows/release.yml` собирает Windows-установщик и portable-версию (`Song-Editor-X-setup.exe`, `Song-Editor-X-portable.exe`) и Android APK (`Song-Editor-X.apk`) и прикладывает их к Release. Если тест (`npm test`) или одна из сборок упадёт, релиз не публикуется. Кнопка «Run workflow» на вкладке Actions собирает файлы в Artifacts, но ничего не публикует.
 
 ### Очистить проект (чтобы весил мало)
     npm run clean
