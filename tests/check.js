@@ -6,7 +6,7 @@ const ok = (c, m) => { console.log((c ? 'OK   ' : 'FAIL ') + m); if (!c) bad++; 
 const rd = p => fs.readFileSync(path.join(root, p), 'utf8');
 
 // 1. JS syntax
-const js = ['sync-web.js', 'android-bridge.js', 'tests/check.js'];
+const js = ['sync-web.js', 'sync-app.js', 'main.js', 'android-bridge.js', 'tests/check.js', 'scripts/release.js', 'scripts/clean.js'];
 for (const f of fs.readdirSync(path.join(root, 'www'))) if (f.endsWith('.js')) js.push('www/' + f);
 for (const f of js) {
   const r = cp.spawnSync(process.execPath, ['--check', path.join(root, f)]);
@@ -31,6 +31,21 @@ ok(gradle.includes('versionName "' + pkg.version + '"'), 'version ' + pkg.versio
 ok(gradle.includes('applicationId "com.typhorsyx.songeditor"'), 'applicationId');
 ok(fs.existsSync(path.join(root, 'android/app/song-editor-debug.keystore')), 'debug keystore present');
 ok(/Song Editor/.test(rd('android/app/src/main/res/values/strings.xml')), 'app name in strings.xml');
+
+// 3b. Windows (Electron) wrapper and copies of the web files
+const WEB = ['index.html', 'style.css', 'app.js', 'translate.js', 'cloud.js', 'ai-import.js', 'pwa.js', 'sw.js',
+             'manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'apple-touch-icon.png'];
+const same = (a, b) => fs.existsSync(path.join(root, a)) && fs.existsSync(path.join(root, b)) &&
+  fs.readFileSync(path.join(root, a)).equals(fs.readFileSync(path.join(root, b)));
+const staleApp = WEB.filter(f => !same(f, 'app/' + f));
+ok(!staleApp.length, 'app/ (exe) matches the root web files' + (staleApp.length ? ' | OUT OF DATE: ' + staleApp.join(', ') + ' -> run: npm run sync:all' : ''));
+const staleWww = ['app.js', 'translate.js', 'ai-import.js'].filter(f => !same(f, 'www/' + f));
+ok(!staleWww.length, 'www/ (apk) matches the root web files' + (staleWww.length ? ' | OUT OF DATE: ' + staleWww.join(', ') + ' -> run: npm run sync:all' : ''));
+ok(pkg.main === 'main.js' && fs.existsSync(path.join(root, 'main.js')), 'package.json main = main.js');
+ok(Array.isArray(pkg.build && pkg.build.files) && pkg.build.files.includes('app/**/*'), 'electron-builder packs app/');
+ok(pkg.devDependencies && pkg.devDependencies.electron && pkg.devDependencies['electron-builder'], 'electron and electron-builder in devDependencies');
+const png = fs.readFileSync(path.join(root, 'build/icon.png'));
+ok(png.readUInt32BE(16) >= 256 && png.readUInt32BE(20) >= 256, 'build/icon.png is at least 256x256 (needed for the exe icon)');
 
 // 4. the bridge: simulated Android run
 const sandbox = { calls: [] };

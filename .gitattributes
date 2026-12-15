@@ -1,0 +1,6 @@
+* text=auto
+*.jks binary
+*.keystore binary
+*.png binary
+*.ico binary
+*.jar binary

@@ -1,13 +1,18 @@
-// Copies the web app files into ./app (for the Electron exe). Usage: node sync-app.js "D:\path\to\Song_Editor"
+// Copies the web files of the project root into ./app (the folder the Windows exe is built from).
+// Usage: node sync-app.js            (source = project root)
+//        node sync-app.js "D:\path\to\folder with index.html"
 const fs = require('fs'), path = require('path');
-const src = process.argv[2];
-if (!src || !fs.existsSync(src)) { console.error('Usage: node sync-web.js <folder with index.html>'); process.exit(1); }
-const FILES = ['index.html','style.css','app.js','translate.js','cloud.js','ai-import.js','pwa.js','sw.js','manifest.webmanifest','icon-192.png','icon-512.png','apple-touch-icon.png'];
+const src = path.resolve(process.argv[2] || __dirname);
+if (!fs.existsSync(path.join(src, 'index.html'))) { console.error('index.html not found in: ' + src); process.exit(1); }
+const FILES = ['index.html', 'style.css', 'app.js', 'translate.js', 'cloud.js', 'ai-import.js', 'pwa.js', 'sw.js',
+               'manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'apple-touch-icon.png'];
 const dst = path.join(__dirname, 'app');
 fs.mkdirSync(dst, { recursive: true });
-let n = 0;
-for (const f of fs.readdirSync(src)) {
-  if (/\.(html|css|js|png|webmanifest)$/.test(f)) { fs.copyFileSync(path.join(src, f), path.join(dst, f)); n++; }
+let n = 0; const missing = [];
+for (const f of FILES) {
+  const p = path.join(src, f);
+  if (fs.existsSync(p)) { if (path.resolve(p) !== path.resolve(dst, f)) fs.copyFileSync(p, path.join(dst, f)); n++; }
+  else missing.push(f);
 }
-const missing = FILES.filter(f => !fs.existsSync(path.join(dst, f)));
-console.log('Copied ' + n + ' files.' + (missing.length ? ' MISSING: ' + missing.join(', ') : ''));
+console.log('Source: ' + src + '\nCopied ' + n + ' files into app/.' + (missing.length ? ' MISSING: ' + missing.join(', ') : ''));
+if (missing.length) process.exit(1);

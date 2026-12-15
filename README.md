@@ -39,7 +39,7 @@
 Скрипт сам: поднимает версию в `package.json`, `package-lock.json` и `android/app/build.gradle` (versionName и versionCode: 2.5.0 → 20500), делает коммит `Release v2.5.0`, ставит тег `v2.5.0` и пушит коммит и тег на GitHub.
 Тег запускает GitHub Actions (`.github/workflows`), они собирают приложение и прикладывают файлы к Release на странице `https://github.com/Typhorsyx/Song-editor/releases`.
 Перед запуском все изменения должны быть закоммичены (`git status` чистый), иначе скрипт остановится.
-Сейчас по тегу собирается Android APK (`android.yml`). Windows-сборка (`build.yml`) временно запускается только вручную, пока обёртка Electron не доделана (этап 2).
+По тегу один workflow `.github/workflows/release.yml` собирает Windows-установщик и portable-версию (`Song-Editor-X-nsis.exe`, `Song-Editor-X-portable.exe`) и Android APK (`Song-Editor-X.apk`) и прикладывает их к Release. Если тест (`npm test`) или одна из сборок упадёт, релиз не публикуется. Кнопка «Run workflow» на вкладке Actions собирает файлы в Artifacts, но ничего не публикует.
 
 ### Очистить проект (чтобы весил мало)
     npm run clean
@@ -53,7 +53,26 @@
 3. **Actions включены.** Вкладка **Actions** в репозитории: если там кнопка «I understand my workflows, enable them», нажмите её.
 4. **Права для публикации релизов.** В workflow уже указано `permissions: contents: write`, ничего менять не надо. Если релиз не создаётся с ошибкой 403: Settings → Actions → General → Workflow permissions → «Read and write permissions» → Save.
 5. **Защита ветки.** Если в Settings → Branches включена защита `main`, `npm run release` не сможет запушить напрямую. Для личного проекта лучше её не включать.
-6. **Подпись Android (по желанию, понадобится на этапе 3).** Без своего ключа APK подписывается встроенным debug-ключом, лежащим в репозитории (`android/app/song-editor-debug.keystore`), поэтому новая версия ставится поверх старой. Свой ключ можно добавить позже через секреты репозитория (Settings → Secrets and variables → Actions), как в Socialka.
+6. **Подпись Android (по желанию).** Без своего ключа APK подписывается фиксированным debug-ключом из репозитория (`android/app/song-editor-debug.keystore`), поэтому новая версия ставится поверх старой, ничего делать не нужно. Свой ключ нужен, только если захочешь публиковать в Google Play. Тогда один раз создай ключ: `keytool -genkeypair -v -keystore release.jks -alias songeditor -keyalg RSA -keysize 2048 -validity 10000`, сохрани файл в надёжном месте (потеряешь, не сможешь обновлять приложение) и добавь в репозитории (Settings → Secrets and variables → Actions → New repository secret) четыре секрета: `ANDROID_KEYSTORE_BASE64` (содержимое файла в base64: PowerShell `[Convert]::ToBase64String([IO.File]::ReadAllBytes("release.jks"))`), `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS` (`songeditor`), `ANDROID_KEY_PASSWORD`. Файл `*.jks` в git не попадёт (он в `.gitignore`). Внимание: приложение, подписанное другим ключом, ставится только после удаления старого.
+7. **Windows.** Подписи кода нет, поэтому при первом запуске установщика SmartScreen покажет «Windows защитила ваш компьютер»: «Подробнее» → «Выполнить в любом случае». Это нормально для личных программ.
 
 ### Если релиз не появился
 Вкладка **Actions** → последний запуск → красный шаг покажет причину. Повторить сборку можно кнопкой «Re-run jobs». Сборка «Run workflow» без тега создаёт только файлы в Artifacts, релиз не публикует. Тег, созданный по ошибке, удаляется так: `git tag -d v2.5.0; git push origin :refs/tags/v2.5.0`.
+
+## Обновление веб-части и обёртки (Windows и Android)
+Исходник один: веб-файлы в корне проекта (`index.html`, `app.js`, `style.css`, ...). Из них копируются:
+- `app/` для Windows (exe): `npm run sync:app`
+- `www/` для Android (apk): `npm run sync`
+- обе папки сразу: `npm run sync:all`
+После правок веб-файлов выполни `npm run sync:all` и закоммить. Если забыть, `npm test` упадёт с подсказкой, какие файлы устарели, и релиз не соберётся.
+
+### Windows (Electron) локально
+    npm install
+    npm start          # открыть окно приложения
+    npm run dist       # собрать установщик в папку dist
+Приложение открывается с собственного адреса `app://song`, песни и настройки хранятся локально. Вход через Google в окне Electron не работает: Google блокирует вход во встроенных браузерах.
+
+### Android (Capacitor) локально
+    npm run cap        # синхронизация www и проекта android
+    npm run open       # открыть в Android Studio
+Версия, проверки и сборка APK в GitHub делаются без Android Studio, она нужна только для ручной сборки.

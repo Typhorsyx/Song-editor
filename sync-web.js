@@ -1,9 +1,9 @@
 // Copies the Song Editor web files into ./www for the Android build.
 // Usage: node sync-web.js ["D:\path\to\folder with index.html"]
-// Without an argument it takes ..\Song_Editor\app (the web copy inside the Electron project).
+// Without an argument it takes the web files of the project root (the same source as sync-app.js).
 const fs = require('fs'), path = require('path');
 
-const src = path.resolve(process.argv[2] || path.join(__dirname, '..', 'Song_Editor', 'app'));
+const src = path.resolve(process.argv[2] || __dirname);
 if (!fs.existsSync(path.join(src, 'index.html'))) {
   console.error('index.html not found in: ' + src + '\nUsage: node sync-web.js <folder with index.html>');
   process.exit(1);
