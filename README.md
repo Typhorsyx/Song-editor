@@ -5,7 +5,7 @@
 Экспорт песен открывает системное окно «Поделиться» (Диск, Файлы, мессенджеры).
 
 ## Структура
-- `www/` копия веб-файлов (создаётся `sync-web.js`)
+- `app/` (для exe) и `www/` (для apk) создаются из файлов корня скриптами `sync-app.js` и `sync-web.js`, в git их нет
 - `android/` нативный проект Android (иконки, название, подпись уже настроены)
 - `android-bridge.js` сохранение экспорта на Android
 - `tests/check.js` проверки (синтаксис JS, состав www, версия)
@@ -61,10 +61,9 @@
 
 ## Обновление веб-части и обёртки (Windows и Android)
 Исходник один: веб-файлы в корне проекта (`index.html`, `app.js`, `style.css`, ...). Из них копируются:
-- `app/` для Windows (exe): `npm run sync:app`
-- `www/` для Android (apk): `npm run sync`
-- обе папки сразу: `npm run sync:all`
-После правок веб-файлов выполни `npm run sync:all` и закоммить. Если забыть, `npm test` упадёт с подсказкой, какие файлы устарели, и релиз не соберётся.
+- `app/` для Windows (exe) и `www/` для Android (apk) создаются автоматически: `npm start`, `npm test`, `npm run dist`, `npm run cap` и GitHub Actions сами запускают нужную синхронизацию. В git их нет, правь только файлы в корне.
+- Вручную: `npm run sync:app`, `npm run sync`, `npm run sync:all`.
+- Новый веб-файл добавь в списки в `sync-app.js` / `sync-web.js` и `sw.js`; `npm test` напомнит, если забыть.
 
 ### Windows (Electron) локально
     npm install

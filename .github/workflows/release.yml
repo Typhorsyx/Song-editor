@@ -45,6 +45,7 @@ jobs:
         with:
           node-version: 22
       - run: npm ci --no-audit --no-fund
+      - run: npm run sync:app    # app/ is not in git: built here from the root files
       - run: npx electron-builder --win --x64 --publish never
       - uses: actions/upload-artifact@v4
         with:
@@ -65,7 +66,7 @@ jobs:
           java-version: 21
           cache: gradle
       - run: npm ci --no-audit --no-fund --ignore-scripts
-      - run: npx cap sync android
+      - run: npm run cap    # www/ is not in git: sync-web.js builds it, then cap sync copies it into the android project
       - name: Build APK
         working-directory: android
         env:

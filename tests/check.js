@@ -161,6 +161,15 @@ let aiDone;
   }
 }
 
+// 3h. app/ and www/ are generated, not committed; every entry point builds them first
+{
+  const gi = rd('.gitignore').split(/\r?\n/).map(l => l.trim()), sc = pkg.scripts, wf = rd('.github/workflows/release.yml');
+  ok(gi.includes('/app/') && gi.includes('/www/'), '.gitignore: app/ and www/ are generated and not committed');
+  ok(/sync-app\.js/.test(sc.pretest) && /sync-web\.js/.test(sc.pretest) && /sync-app\.js/.test(sc.prestart) && /sync-app\.js/.test(sc.predist), 'package.json: npm test, start and dist build app/ (and www/) first');
+  ok(/npm run sync:app[\s\S]*electron-builder/.test(wf) && /npm run cap/.test(wf) && !/npx cap sync/.test(wf), 'release.yml: the exe job builds app/, the apk job builds www/ before packing');
+  ok(!/app\/sw\.js/.test(rd('scripts/release.js')), 'release.js stamps only the tracked sw.js');
+}
+
 // 3g. no remote code or fonts, local fonts and SDK are complete, cache name follows the version
 {
   const fontsCss = rd('fonts/fonts.css'), fontFiles = [...fontsCss.matchAll(/url\(([^)]+\.woff2)\)/g)].map(m => m[1]);

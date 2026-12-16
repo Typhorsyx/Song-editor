@@ -66,7 +66,7 @@ if (hasGradle) {
 }
 
 // the service worker cache name follows the release version (otherwise installed copies keep stale files)
-for (const f of ['sw.js', 'app/sw.js']) {
+for (const f of ['sw.js']) {   // app/ is generated from the root files, only the root sw.js is tracked
   const p = path.join(root, f);
   if (!fs.existsSync(p)) continue;
   const t = fs.readFileSync(p, 'utf8'), n = t.replace(/song-editor-v[\w.]+/, `song-editor-v${version}`);

@@ -7,3 +7,10 @@ logs/
 android/.idea/
 android/.gradle/
 android/local.properties
+
+# generated from the root web files by sync-app.js / sync-web.js (npm start, npm test, npm run dist and CI do it themselves)
+/app/
+/www/
+android/app/src/main/assets/public/
+android/app/src/main/assets/capacitor.config.json
+android/app/src/main/assets/capacitor.plugins.json
