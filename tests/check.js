@@ -6,7 +6,7 @@ const ok = (c, m) => { console.log((c ? 'OK   ' : 'FAIL ') + m); if (!c) bad++; 
 const rd = p => fs.readFileSync(path.join(root, p), 'utf8');
 
 // 1. JS syntax
-const js = ['errors.js', 'sync-web.js', 'sync-app.js', 'main.js', 'android-bridge.js', 'tests/check.js', 'scripts/release.js', 'scripts/clean.js'];
+const js = ['errors.js', 'tests/logic.js', 'tests/harness.js', 'sync-web.js', 'sync-app.js', 'main.js', 'android-bridge.js', 'tests/check.js', 'scripts/release.js', 'scripts/clean.js'];
 for (const f of fs.readdirSync(path.join(root, 'www'))) if (f.endsWith('.js')) js.push('www/' + f);
 for (const f of js) {
   const r = cp.spawnSync(process.execPath, ['--check', path.join(root, f)]);
