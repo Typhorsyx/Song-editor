@@ -24,7 +24,7 @@ Object.assign(D,{
   fbNoUser:['No user with this ID','Користувача з таким ID не знайдено'],
   fbTooBig:['Too much data, choose fewer songs','Забагато даних, виберіть менше пісень'],
   fbNeedNet:['Internet is required','Потрібен інтернет'],
-  fbErr:['Error: ','Помилка: '],
+  fbErr:['Error: ','Помилка: '],fbWait:['Not sent. Wait 10 seconds and try again.','Не надіслано. Зачекайте 10 секунд і спробуйте ще раз.'],
   fbFrom:['From ','Від '],
   fbSongs:[' songs',' пісень'],
   fbNotFriend:['not in your friends','немає у ваших друзях']
@@ -158,9 +158,13 @@ async function sendTo(f,chosen){
   const names=songs.map(nameOf),title=(names.slice(0,3).join(', ')+(names.length>3?' +'+(names.length-3):'')).slice(0,200);
   try{
     const {fs,db}=F;
-    await fs.addDoc(fs.collection(db,'shares'),{from:me.uid,fromName:profile.name,to:f.uid,title,count:songs.length,payload,createdAt:fs.serverTimestamp()});
+    // the share and the "last sent" marker go in one batch: firestore.rules allows a share only if the marker is also updated (max 1 per 10 s)
+    const batch=fs.writeBatch(db);
+    batch.set(fs.doc(fs.collection(db,'shares')),{from:me.uid,fromName:profile.name,to:f.uid,title,count:songs.length,payload,createdAt:fs.serverTimestamp()});
+    batch.set(fs.doc(db,'users',me.uid,'meta','shareRate'),{t:fs.serverTimestamp()});
+    await batch.commit();
     say(T('fbSent'));io('friends');drawFriends();
-  }catch(e){say(T('fbErr')+(e.code||e.message))}
+  }catch(e){say(e.code==='permission-denied'?T('fbWait'):T('fbErr')+(e.code||e.message))}
 }
 async function accept(s){
   try{

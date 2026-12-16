@@ -5,18 +5,57 @@ service cloud.firestore {
     function signedIn() { return request.auth != null; }
     function isOwner(uid) { return signedIn() && request.auth.uid == uid; }
 
-    // private profile and friend list: only the owner
+    // private profile (created once, with the ID chosen at sign-up)
     match /users/{uid} {
-      allow read, write: if isOwner(uid);
+      allow read, delete: if isOwner(uid);
+      allow create, update: if isOwner(uid)
+        && request.resource.data.keys().hasOnly(['code', 'name'])
+        && request.resource.data.code is string
+        && request.resource.data.code.matches('^[A-HJ-NP-Z2-9]{8}$')
+        && request.resource.data.name is string
+        && request.resource.data.name.size() <= 80;
+
+      // friend list: ID -> person
       match /friends/{code} {
-        allow read, write: if isOwner(uid);
+        allow read, delete: if isOwner(uid);
+        allow create, update: if isOwner(uid)
+          && code.matches('^[A-HJ-NP-Z2-9]{8}$')
+          && request.resource.data.keys().hasOnly(['uid', 'name'])
+          && request.resource.data.uid is string
+          && request.resource.data.uid.size() <= 128
+          && request.resource.data.name is string
+          && request.resource.data.name.size() <= 80;
       }
-      // your songs and setlists, synced between your devices
+
+      // your songs, synced between your devices (the app writes {data, updated, deleted})
       match /songs/{songId} {
-        allow read, write: if isOwner(uid);
+        allow read, delete: if isOwner(uid);
+        allow create, update: if isOwner(uid)
+          && songId.matches('^[A-Za-z0-9_-]{1,40}$')
+          && request.resource.data.keys().hasOnly(['data', 'updated', 'deleted'])
+          && request.resource.data.data is string
+          && request.resource.data.data.size() <= 900000
+          && request.resource.data.updated is number
+          && request.resource.data.deleted is bool;
       }
-      match /meta/{docId} {
-        allow read, write: if isOwner(uid);
+
+      // setlists
+      match /meta/sets {
+        allow read, delete: if isOwner(uid);
+        allow create, update: if isOwner(uid)
+          && request.resource.data.keys().hasOnly(['data', 'updated'])
+          && request.resource.data.data is string
+          && request.resource.data.data.size() <= 900000
+          && request.resource.data.updated is number;
+      }
+
+      // time of the last share sent: the app writes it in the same batch as every share (rate limit, see shares)
+      match /meta/shareRate {
+        allow read: if isOwner(uid);
+        allow create, update: if isOwner(uid)
+          && request.resource.data.keys().hasOnly(['t'])
+          && request.resource.data.t == request.time;
+        allow delete: if false;
       }
     }
 
@@ -48,6 +87,9 @@ service cloud.firestore {
         && request.resource.data.fromName.size() <= 80
         && request.resource.data.to is string
         && request.resource.data.to.size() > 0
+        && request.resource.data.to.size() <= 128
+        && request.resource.data.to != request.auth.uid
+        && exists(/databases/$(database)/documents/users/$(request.resource.data.to))
         && request.resource.data.title is string
         && request.resource.data.title.size() <= 200
         && request.resource.data.count is int
@@ -55,7 +97,11 @@ service cloud.firestore {
         && request.resource.data.count <= 200
         && request.resource.data.payload is string
         && request.resource.data.payload.size() <= 900000
-        && request.resource.data.createdAt == request.time;
+        && request.resource.data.createdAt == request.time
+        // not more often than once per 10 seconds: the same batch must also write meta/shareRate
+        && getAfter(/databases/$(database)/documents/users/$(request.auth.uid)/meta/shareRate).data.t == request.time
+        && (!exists(/databases/$(database)/documents/users/$(request.auth.uid)/meta/shareRate)
+            || request.time > get(/databases/$(database)/documents/users/$(request.auth.uid)/meta/shareRate).data.t + duration.value(10, 's'));
       allow read, delete: if signedIn()
         && (resource.data.to == request.auth.uid || resource.data.from == request.auth.uid);
       allow update: if false;

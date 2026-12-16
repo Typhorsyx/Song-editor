@@ -11,9 +11,9 @@ if (!fs.existsSync(path.join(src, 'index.html'))) {
 
 // cloud.js (Google sign-in / Firebase) is left out: sign-in does not work in the Android WebView yet.
 // sw.js is left out: the files are already inside the APK, so the service worker is not needed.
-const COPY = ['style.css', 'app.js', 'translate.js', 'ai-import.js', 'backup.js', 'manifest.webmanifest',
+const COPY = ['style.css', 'errors.js', 'app.js', 'translate.js', 'ai-import.js', 'backup.js', 'manifest.webmanifest',
               'icon-192.png', 'icon-512.png', 'apple-touch-icon.png'];
-const REQUIRED = ['index.html', 'style.css', 'app.js', 'translate.js', 'pwa.js', 'android-bridge.js'];
+const REQUIRED = ['index.html', 'style.css', 'errors.js', 'app.js', 'translate.js', 'pwa.js', 'android-bridge.js'];
 
 const dst = path.join(__dirname, 'www');
 fs.rmSync(dst, { recursive: true, force: true });
@@ -30,7 +30,7 @@ for (const f of COPY) {
 let html = fs.readFileSync(path.join(src, 'index.html'), 'utf8');
 html = html.replace(/[ \t]*<script src="cloud\.js"><\/script>\r?\n?/g, '');
 if (!html.includes('android-bridge.js')) {
-  html = html.replace('<script src="translate.js"></script>', '<script src="android-bridge.js"></script>\n<script src="translate.js"></script>');
+  html = html.replace('<script src="errors.js"></script>', '<script src="errors.js"></script>\n<script src="android-bridge.js"></script>');
 }
 fs.writeFileSync(path.join(dst, 'index.html'), html); n++;
 

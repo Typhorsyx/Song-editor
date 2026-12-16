@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Android 12+: what goes to the Google cloud backup and to a new phone.
+     Songs (localStorage) stay in. IndexedDB is left out: saved AI keys live there, and so does the audio (too big for a backup anyway). -->
+<data-extraction-rules>
+    <cloud-backup>
+        <exclude domain="root" path="app_webview/Default/IndexedDB" />
+    </cloud-backup>
+    <device-transfer>
+        <exclude domain="root" path="app_webview/Default/IndexedDB" />
+    </device-transfer>
+</data-extraction-rules>

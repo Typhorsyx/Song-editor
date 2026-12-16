@@ -6,7 +6,7 @@ const ok = (c, m) => { console.log((c ? 'OK   ' : 'FAIL ') + m); if (!c) bad++; 
 const rd = p => fs.readFileSync(path.join(root, p), 'utf8');
 
 // 1. JS syntax
-const js = ['sync-web.js', 'sync-app.js', 'main.js', 'android-bridge.js', 'tests/check.js', 'scripts/release.js', 'scripts/clean.js'];
+const js = ['errors.js', 'sync-web.js', 'sync-app.js', 'main.js', 'android-bridge.js', 'tests/check.js', 'scripts/release.js', 'scripts/clean.js'];
 for (const f of fs.readdirSync(path.join(root, 'www'))) if (f.endsWith('.js')) js.push('www/' + f);
 for (const f of js) {
   const r = cp.spawnSync(process.execPath, ['--check', path.join(root, f)]);
@@ -17,7 +17,7 @@ for (const f of js) {
 const html = rd('www/index.html');
 ok(!/cloud\.js/.test(html), 'www/index.html: no cloud.js (Google sign-in is off)');
 ok(html.indexOf('android-bridge.js') > -1 && html.indexOf('android-bridge.js') < html.indexOf('app.js'), 'www/index.html: android-bridge.js loaded before app.js');
-for (const f of ['style.css', 'app.js', 'translate.js', 'backup.js', 'icon-192.png', 'icon-512.png']) ok(fs.existsSync(path.join(root, 'www', f)), 'www/' + f);
+for (const f of ['style.css', 'errors.js', 'app.js', 'translate.js', 'backup.js', 'icon-192.png', 'icon-512.png']) ok(fs.existsSync(path.join(root, 'www', f)), 'www/' + f);
 ok(!fs.existsSync(path.join(root, 'www', 'sw.js')) && !fs.existsSync(path.join(root, 'www', 'cloud.js')), 'www: no sw.js and no cloud.js');
 for (const m of html.matchAll(/<script src="([^"]+)"/g)) ok(fs.existsSync(path.join(root, 'www', m[1])), 'script exists: ' + m[1]);
 ok(/var\(--safe-area-inset-top/.test(rd('www/style.css')), 'style.css: safe-area insets via Capacitor variables');
@@ -33,7 +33,7 @@ ok(fs.existsSync(path.join(root, 'android/app/song-editor-debug.keystore')), 'de
 ok(/Song Editor/.test(rd('android/app/src/main/res/values/strings.xml')), 'app name in strings.xml');
 
 // 3b. Windows (Electron) wrapper and copies of the web files
-const WEB = ['index.html', 'style.css', 'app.js', 'translate.js', 'cloud.js', 'ai-import.js', 'backup.js', 'pwa.js', 'sw.js',
+const WEB = ['index.html', 'style.css', 'errors.js', 'app.js', 'translate.js', 'cloud.js', 'ai-import.js', 'backup.js', 'pwa.js', 'sw.js',
              'manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'apple-touch-icon.png'];
 // compare ignoring line endings (Windows git checkouts turn LF into CRLF); binary files byte by byte
 const same = (a, b) => {
@@ -44,7 +44,7 @@ const same = (a, b) => {
 };
 const staleApp = WEB.filter(f => !same(f, 'app/' + f));
 ok(!staleApp.length, 'app/ (exe) matches the root web files' + (staleApp.length ? ' | OUT OF DATE: ' + staleApp.join(', ') + ' -> run: npm run sync:all' : ''));
-const staleWww = ['app.js', 'translate.js', 'ai-import.js', 'backup.js'].filter(f => !same(f, 'www/' + f));
+const staleWww = ['errors.js', 'app.js', 'translate.js', 'ai-import.js', 'backup.js'].filter(f => !same(f, 'www/' + f));
 ok(!staleWww.length, 'www/ (apk) matches the root web files' + (staleWww.length ? ' | OUT OF DATE: ' + staleWww.join(', ') + ' -> run: npm run sync:all' : ''));
 ok(pkg.main === 'main.js' && fs.existsSync(path.join(root, 'main.js')), 'package.json main = main.js');
 ok(Array.isArray(pkg.build && pkg.build.files) && pkg.build.files.includes('app/**/*'), 'electron-builder packs app/');
@@ -87,6 +87,78 @@ ok(png.readUInt32BE(16) >= 256 && png.readUInt32BE(20) >= 256, 'build/icon.png i
   ok(/setPermissionRequestHandler/.test(main), 'main.js: device permissions are denied by default');
   ok(!/external-path/.test(fp), 'file_paths.xml: no access to external storage');
   ok(/usesCleartextTraffic="false"/.test(man), 'AndroidManifest: cleartext traffic off');
+  const dx = rd('android/app/src/main/res/xml/data_extraction_rules.xml'), bx = rd('android/app/src/main/res/xml/backup_rules.xml');
+  ok(/dataExtractionRules="@xml\/data_extraction_rules"/.test(man) && /fullBackupContent="@xml\/backup_rules"/.test(man), 'AndroidManifest: backup rules attached');
+  ok(/<cloud-backup>[\s\S]*IndexedDB[\s\S]*<\/cloud-backup>/.test(dx) && /IndexedDB/.test(bx) && !/Local Storage/.test(dx + bx), 'backup rules: IndexedDB (AI keys) excluded, songs (Local Storage) stay');
+  const www = rd('www/index.html'), idx = rd('index.html');
+  ok(idx.indexOf('errors.js') > -1 && idx.indexOf('errors.js') < idx.indexOf('translate.js'), 'index.html: errors.js is the first script');
+  ok(www.indexOf('errors.js') > -1 && www.indexOf('errors.js') < www.indexOf('app.js'), 'www/index.html: errors.js before app.js');
+}
+
+// 3e. global error log (errors.js in a stub environment)
+{
+  const vm = require('vm');
+  const mem = {}, listeners = {}, toasts = [];
+  const ctx = { localStorage: { getItem: k => (k in mem ? mem[k] : null), setItem: (k, v) => { mem[k] = String(v) }, removeItem: k => { delete mem[k] } },
+    say: m => toasts.push(m), lg: 1, document: { getElementById: () => null }, console };
+  ctx.window = ctx; ctx.addEventListener = (n, f) => { (listeners[n] = listeners[n] || []).push(f) };
+  vm.createContext(ctx);
+  let loaded = true;
+  try { vm.runInContext(rd('errors.js'), ctx, { filename: 'errors.js' }); } catch (e) { loaded = false; console.log(e); }
+  ok(loaded && ctx.errLog && listeners.error && listeners.unhandledrejection, 'errors.js: handlers for error and unhandledrejection are installed');
+  if (loaded && ctx.errLog) {
+    listeners.error[0]({ message: 'ResizeObserver loop limit exceeded' });
+    listeners.error[0]({ message: 'Script error.' });
+    ok(ctx.errLog.read().length === 0, 'errors.js: harmless browser noise is not logged');
+    listeners.error[0]({ message: 'boom', filename: 'http://x/app.js?v=1', lineno: 7, colno: 3 });
+    ok(ctx.errLog.read().length === 1 && ctx.errLog.read()[0].at === 'app.js:7:3', 'errors.js: error is logged with file and line');
+    ok(toasts.length === 1 && /Журнал помилок/.test(toasts[0]), 'errors.js: user gets a message (in the chosen language)');
+    listeners.unhandledrejection[0]({ reason: new Error('async fail') });
+    ok(toasts.length === 1, 'errors.js: messages are not repeated within a few seconds');
+    for (let i = 0; i < 30; i++) listeners.error[0]({ message: 'e' + i });
+    ok(ctx.errLog.read().length === 20 && ctx.errLog.read()[19].msg === 'e29', 'errors.js: only the last 20 errors are kept');
+    ctx.errLog.clear();
+    ok(ctx.errLog.read().length === 0, 'errors.js: log can be cleared');
+  }
+}
+
+// 3f. AI import: keys are not written to localStorage, https-only address, request timeout and no redirects
+let aiDone;
+{
+  const vm = require('vm');
+  const stored = { ai: { p: 'compat', key: { claude: 'sk-old-1', compat: 'sk-old-2' }, model: {}, base: 'https://openrouter.ai/api/v1' } };
+  const noop = () => {}, fakeEl = () => ({ append: noop, addEventListener: noop });
+  const fetches = [];
+  const ctx = { D: {}, lg: 0, T: k => k, el: fakeEl, $: fakeEl, document: { addEventListener: noop }, URL, AbortController, setTimeout, clearTimeout, console,
+    load: (k, d) => (k in stored ? JSON.parse(JSON.stringify(stored[k])) : d), store: (k, v) => { stored[k] = JSON.parse(JSON.stringify(v)) },
+    fetch: async (url, opt) => { fetches.push({ url, opt }); return { ok: true, json: async () => ({ choices: [{ message: { content: '{"sections":[]}' } }] }) } } };
+  ctx.window = ctx;
+  vm.createContext(ctx);
+  let loaded = true;
+  try { vm.runInContext(rd('ai-import.js'), ctx, { filename: 'ai-import.js' }); } catch (e) { loaded = false; console.log(e); }
+  ok(loaded, 'ai-import.js runs in a stub environment');
+  if (loaded) {
+    const run = c => vm.runInContext(c, ctx);
+    aiDone = (async () => {
+      await run('aiKeysReady');
+      ok(!/sk-old/.test(JSON.stringify(stored.ai)), 'AI keys: old plaintext keys are removed from localStorage');
+      ok(run('aiCfg.key.compat') === 'sk-old-2', 'AI keys: still usable in memory during this session');
+      run('aiCfg.key.compat="sk-new"; aiCfg.model.compat="m"; aiSave()');
+      ok(!/sk-/.test(JSON.stringify(stored.ai)) && stored.ai.model.compat === 'm', 'AI keys: saving settings never writes the key');
+      for (const bad of ['http://api.example.com/v1', 'ftp://x/y', 'https://user:pw@x.com/v1', 'https://x.com/v1?key=1', 'not a url', '']) {
+        run('aiCfg.p="compat"; aiCfg.base=' + JSON.stringify(bad));
+        let err = ''; try { await run('aiAsk([])'); } catch (e) { err = e.message; }
+        ok(bad === '' ? err !== 'https' : err === 'https', 'AI address "' + bad + '" ' + (bad === '' ? 'falls back to the default https address' : 'is rejected'));
+      }
+      ok(!fetches.some(f => !/^https:/.test(f.url) && !/^https:/.test(String(f.url))), 'AI: no request is ever sent to a non-https address');
+      run('aiCfg.base="https://my.host.com/api/v1/"');
+      fetches.length = 0;
+      try { await run('aiAsk([])'); } catch (e) { }
+      const f = fetches[0];
+      ok(f && f.url === 'https://my.host.com/api/v1/chat/completions', 'AI: valid https address is used as is');
+      ok(f && f.opt.signal && f.opt.redirect === 'error' && f.opt.credentials === 'omit', 'AI: request has a timeout signal, no redirects, no cookies');
+    })();
+  }
 }
 
 // 4. the bridge: simulated Android run
@@ -101,8 +173,8 @@ require(path.join(root, 'android-bridge.js'));
 const a = Object.create(HTMLAnchorElement.prototype);
 a.href = 'blob:https://localhost/abc'; a.hasAttribute = n => n === 'download'; a.getAttribute = () => 'My: song.json';
 a.click();
-setTimeout(() => {
+Promise.resolve(aiDone).then(() => setTimeout(() => {
   ok(sandbox.calls.join('|') === 'write:My_ song.json|share:file:///x/My_ song.json', 'bridge: blob download -> file in cache -> Share sheet');
   console.log(bad ? '\n' + bad + ' check(s) FAILED' : '\nAll checks passed');
   process.exit(bad ? 1 : 0);
-}, 50);
+}, 50));
