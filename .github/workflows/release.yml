@@ -83,8 +83,12 @@ jobs:
             export ANDROID_KEYSTORE_FILE="$RUNNER_TEMP/release.jks"
             gw assembleRelease
             SRC=$(ls app/build/outputs/apk/release/*.apk | head -1)
+          elif [[ "$GITHUB_REF" == refs/tags/v* ]]; then
+            # a published release must never be signed with the public debug key
+            echo "::error::ANDROID_KEYSTORE_BASE64 secret is missing: refusing to publish a release signed with the public debug key. Add the 4 ANDROID_* secrets (see README)."
+            exit 1
           else
-            echo "::notice::No ANDROID_KEYSTORE_BASE64 secret: the APK is signed with the fixed debug key stored in the repo (it still installs over the previous version)."
+            echo "::notice::No ANDROID_KEYSTORE_BASE64 secret: test build signed with the debug key stored in the repo (never published)."
             gw assembleDebug
             SRC=$(ls app/build/outputs/apk/debug/*.apk | head -1)
           fi
