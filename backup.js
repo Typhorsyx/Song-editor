@@ -11,6 +11,7 @@ Object.assign(D,{
   bkUnavail:['Copies are unavailable here','Копії тут недоступні'],bkCopy:['copy','копія'],bkAudio:['Audio files are not included in copies.','Аудіофайли в копії не входять.'],
   bkBig:['The library is getting large. Save a file and remove songs you no longer need.','Бібліотека стає завеликою. Збережіть файл і видаліть пісні, які більше не потрібні.'],
   bkStore:['Storage used','Зайнято сховища'],bkPersOn:['protected from clearing','захищено від очищення'],bkPersOff:['not protected from clearing','не захищено від очищення'],
+  bkDeleted:['Song deleted. You can bring it back: Backups → “before deleting”.','Пісню видалено. Її можна повернути: Резервні копії → «перед видаленням».'],
   fail:['Could not save: storage is full. Export your songs to a file now.','Не вдалося зберегти: сховище переповнене. Експортуйте пісні у файл зараз.']
 });
 
@@ -95,7 +96,7 @@ document.addEventListener('visibilitychange',()=>{if(document.hidden)bkAuto()});
 /* копія перед небезпечними діями */
 {
   const del=deleteSong,imp=importSongs;
-  deleteSong=function(){bkSave('delete');return del.apply(this,arguments)};
+  deleteSong=function(){bkSave('delete');const r=del.apply(this,arguments);say(T('bkDeleted'));return r};
   importSongs=function(){bkSave('import');return imp.apply(this,arguments)};
 }
 

@@ -1425,3 +1425,36 @@ hereBtn.onclick=()=>{SY.beat1=Math.max(0,au.currentTime-SY.off/1000);SY.nudge=0;
 autoBtn.onclick=()=>{SY.beat1=null;SY.nudge=0;metReset();metChange()};
 $('auPick').addEventListener('change',()=>{SY.beat1=null;SY.nudge=0;moreOpen=true;snap();renderBar()});
 $('pvBtn').addEventListener('click',()=>{moreOpen=!SY.times.some(v=>v!=null);renderBar()});
+
+/* доступність діалогів: фокус всередині відкритого вікна, Tab не виходить назовні, після закриття фокус повертається; theme-color за темою */
+{
+  const IDS=['pvOpt','ch','set','lib','pv'],FOC='button:not([disabled]),input:not([disabled]):not([type=hidden]),select:not([disabled]),textarea:not([disabled]),[tabindex]:not([tabindex="-1"])';
+  const seen=new Map(),visible=e=>e.getClientRects().length>0;
+  const top=()=>IDS.map($).find(d=>!d.hidden);
+  const items=d=>[...d.querySelectorAll(FOC)].filter(visible);
+  IDS.forEach(id=>{
+    const d=$(id);
+    new MutationObserver(()=>{
+      if(!d.hidden&&!seen.has(id)){
+        seen.set(id,document.activeElement);
+        const box=d.querySelector('.sheet')||d;if(!box.hasAttribute('tabindex'))box.setAttribute('tabindex','-1');
+        setTimeout(()=>{if(!d.hidden&&!d.contains(document.activeElement))box.focus({preventScroll:true})});
+      }else if(d.hidden&&seen.has(id)){
+        const back=seen.get(id);seen.delete(id);
+        if(back&&back!==document.body&&document.contains(back)&&!back.disabled&&!(top()&&!top().contains(back)))back.focus({preventScroll:true});
+      }
+    }).observe(d,{attributes:true,attributeFilter:['hidden']});
+  });
+  document.addEventListener('keydown',e=>{
+    if(e.key!=='Tab')return;
+    const d=top();if(!d)return;
+    const list=items(d);if(!list.length)return;
+    const first=list[0],last=list[list.length-1],a=document.activeElement;
+    if(!d.contains(a)||a.getAttribute('tabindex')==='-1'&&a.classList.contains('sheet')){e.preventDefault();(e.shiftKey?last:first).focus();return}
+    if(e.shiftKey&&a===first){e.preventDefault();last.focus()}
+    else if(!e.shiftKey&&a===last){e.preventDefault();first.focus()}
+  });
+  const meta=document.querySelector('meta[name="theme-color"]'),dm=matchMedia('(prefers-color-scheme:dark)');
+  const tc=()=>{const th=document.documentElement.getAttribute('data-theme'),dark=th==='dark'||(th!=='light'&&dm.matches);if(meta)meta.content=dark?'#271f3d':'#fbe5da'};
+  tc();dm.addEventListener('change',tc);new MutationObserver(tc).observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']});
+}

@@ -33,7 +33,7 @@ ok(fs.existsSync(path.join(root, 'android/app/song-editor-debug.keystore')), 'de
 ok(/Song Editor/.test(rd('android/app/src/main/res/values/strings.xml')), 'app name in strings.xml');
 
 // 3b. Windows (Electron) wrapper and copies of the web files
-const WEB = ['index.html', 'style.css', 'errors.js', 'app.js', 'translate.js', 'cloud.js', 'ai-import.js', 'backup.js', 'pwa.js', 'sw.js',
+const WEB = ['index.html', 'style.css', 'errors.js', 'app.js', 'translate.js', 'cloud.js', 'ai-import.js', 'backup.js', 'firebase-sdk.js', 'pwa.js', 'sw.js',
              'manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'apple-touch-icon.png'];
 // compare ignoring line endings (Windows git checkouts turn LF into CRLF); binary files byte by byte
 const same = (a, b) => {
@@ -159,6 +159,26 @@ let aiDone;
       ok(f && f.opt.signal && f.opt.redirect === 'error' && f.opt.credentials === 'omit', 'AI: request has a timeout signal, no redirects, no cookies');
     })();
   }
+}
+
+// 3g. no remote code or fonts, local fonts and SDK are complete, cache name follows the version
+{
+  const fontsCss = rd('fonts/fonts.css'), fontFiles = [...fontsCss.matchAll(/url\(([^)]+\.woff2)\)/g)].map(m => m[1]);
+  ok(fontFiles.length >= 12 && fontFiles.every(f => fs.existsSync(path.join(root, 'fonts', f))), 'fonts/: every font file named in fonts.css exists (' + fontFiles.length + ')');
+  const diffFonts = f => ['app', 'www'].filter(d => !fs.existsSync(path.join(root, d, 'fonts', f)) || !fs.readFileSync(path.join(root, 'fonts', f)).equals(fs.readFileSync(path.join(root, d, 'fonts', f))));
+  const stale = ['fonts.css', ...fontFiles].filter(f => diffFonts(f).length);
+  ok(!stale.length, 'fonts are copied into app/ and www/' + (stale.length ? ' | OUT OF DATE -> run: npm run sync:all' : ''));
+  const remote = /(fonts\.googleapis|fonts\.gstatic|gstatic\.com)/;
+  ok(!remote.test(rd('index.html')) && !remote.test(rd('www/index.html')) && !remote.test(rd('style.css')), 'html and css load no fonts or scripts from Google servers');
+  ok(!remote.test(rd('cloud.js')) && !remote.test(rd('main.js').replace(/\/\/.*$/gm, '')) && !remote.test(rd('sw.js')), 'cloud.js, main.js and sw.js do not mention gstatic or Google Fonts hosts');
+  const sdk = rd('firebase-sdk.js');
+  ok(/export\{[^}]*\bas app\b/.test(sdk) || /export\s*\{[^}]*\bapp\b/.test(sdk), 'firebase-sdk.js exports app, auth, fs');
+  ok(/import\('\.\/firebase-sdk\.js'\)/.test(rd('cloud.js')), 'cloud.js loads the local firebase-sdk.js');
+  const sw = rd('sw.js'), files = [...sw.match(/const FILES=\[(.*?)\]/)[1].matchAll(/'([^']+)'/g)].map(m => m[1]).filter(f => f !== './');
+  const miss = files.filter(f => !fs.existsSync(path.join(root, f)));
+  ok(!miss.length, 'sw.js: every precached file exists' + (miss.length ? ' | MISSING: ' + miss.join(', ') : ''));
+  ok(fontFiles.every(f => files.includes('fonts/' + f)) && files.includes('errors.js') && files.includes('firebase-sdk.js'), 'sw.js: fonts, errors.js and firebase-sdk.js are precached');
+  ok(sw.includes("const CACHE='song-editor-v" + pkg.version + "'"), 'sw.js: cache name = song-editor-v' + pkg.version + ' (release.js keeps it in step)');
 }
 
 // 4. the bridge: simulated Android run

@@ -13,7 +13,7 @@ if (!fs.existsSync(path.join(src, 'index.html'))) {
 // sw.js is left out: the files are already inside the APK, so the service worker is not needed.
 const COPY = ['style.css', 'errors.js', 'app.js', 'translate.js', 'ai-import.js', 'backup.js', 'manifest.webmanifest',
               'icon-192.png', 'icon-512.png', 'apple-touch-icon.png'];
-const REQUIRED = ['index.html', 'style.css', 'errors.js', 'app.js', 'translate.js', 'pwa.js', 'android-bridge.js'];
+const REQUIRED = ['fonts/fonts.css', 'index.html', 'style.css', 'errors.js', 'app.js', 'translate.js', 'pwa.js', 'android-bridge.js'];
 
 const dst = path.join(__dirname, 'www');
 fs.rmSync(dst, { recursive: true, force: true });
@@ -25,6 +25,11 @@ for (const f of COPY) {
   if (fs.existsSync(p)) { fs.copyFileSync(p, path.join(dst, f)); n++; }
   else console.warn('Not found in source: ' + f);
 }
+
+// fonts/ (local web fonts: the Android app works offline)
+fs.mkdirSync(path.join(dst, 'fonts'), { recursive: true });
+if (fs.existsSync(path.join(src, 'fonts'))) for (const f of fs.readdirSync(path.join(src, 'fonts'))) { fs.copyFileSync(path.join(src, 'fonts', f), path.join(dst, 'fonts', f)); n++; }
+else console.warn('Not found in source: fonts/');
 
 // index.html: drop cloud.js, add the Android bridge (saving files through the system Share sheet)
 let html = fs.readFileSync(path.join(src, 'index.html'), 'utf8');

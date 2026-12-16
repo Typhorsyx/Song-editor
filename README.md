@@ -76,3 +76,9 @@
     npm run cap        # синхронизация www и проекта android
     npm run open       # открыть в Android Studio
 Версия, проверки и сборка APK в GitHub делаются без Android Studio, она нужна только для ручной сборки.
+
+## Local fonts and Firebase SDK
+
+- Fonts (Nunito, JetBrains Mono) are in `fonts/`, the app loads nothing from Google Fonts.
+- The Firebase SDK is bundled into `firebase-sdk.js` (source: `sdk/entry.js`). After changing the SDK version or the functions `cloud.js` uses: `npm install`, `npm run build:sdk`, `npm run sync:all`.
+- `sw.js` cache name equals the version in `package.json`; `npm run release` updates it.

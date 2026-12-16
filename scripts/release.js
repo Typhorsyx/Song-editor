@@ -65,6 +65,15 @@ if (hasGradle) {
   console.log(`Android: versionName ${version}, versionCode ${code}`);
 }
 
+// the service worker cache name follows the release version (otherwise installed copies keep stale files)
+for (const f of ['sw.js', 'app/sw.js']) {
+  const p = path.join(root, f);
+  if (!fs.existsSync(p)) continue;
+  const t = fs.readFileSync(p, 'utf8'), n = t.replace(/song-editor-v[\w.]+/, `song-editor-v${version}`);
+  if (n !== t) fs.writeFileSync(p, n);
+  files.push(f);
+}
+
 run('git', ['add', ...files]);
 run('git', ['commit', '-m', `Release ${tag}`]);
 run('git', ['tag', '-a', tag, '-m', `Song Editor ${tag}`]);

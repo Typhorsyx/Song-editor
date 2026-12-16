@@ -17,7 +17,8 @@
     "open": "npx cap open android",
     "dist": "electron-builder --win --x64 --publish never",
     "release": "node scripts/release.js",
-    "clean": "node scripts/clean.js"
+    "clean": "node scripts/clean.js",
+    "build:sdk": "node scripts/build-sdk.js"
   },
   "dependencies": {
     "@capacitor/android": "^8.3.8",
@@ -28,7 +29,9 @@
   "devDependencies": {
     "@capacitor/cli": "^8.3.8",
     "electron": "^33.2.0",
-    "electron-builder": "^25.1.8"
+    "electron-builder": "^25.1.8",
+    "esbuild": "^0.24.0",
+    "firebase": "10.14.1"
   },
   "build": {
     "appId": "com.typhorsyx.songeditor",

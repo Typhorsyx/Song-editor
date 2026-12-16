@@ -1,7 +1,6 @@
 (function(){
 if(window.claude)return; /* inside the Claude preview Firebase is blocked: sharing exists only in the installed app */
 const CONFIG={apiKey:"AIzaSyCpnKxyFf8p7i1k25vVC9CfM4fboirD75E",authDomain:"song-editor-d40e8.firebaseapp.com",projectId:"song-editor-d40e8",storageBucket:"song-editor-d40e8.firebasestorage.app",messagingSenderId:"295716848259",appId:"1:295716848259:web:b1b36c8274a18082fe11b6"};
-const SDK='https://www.gstatic.com/firebasejs/10.14.1/';
 Object.assign(D,{
   fbFriends:['Friends','Друзі'],
   fbInfo:['Sign in with Google to get your ID and exchange songs with friends. Others see only your name and ID.','Увійдіть через Google, щоб отримати свій ID і обмінюватися піснями з друзями. Інші бачать лише ваше ім’я та ID.'],
@@ -44,7 +43,7 @@ $('libBtn').addEventListener('click',()=>{friendsBtn.textContent=T('fbFriends')+
 
 async function loadFb(){
   if(F)return F;
-  const [app,auth,fs]=await Promise.all([import(SDK+'firebase-app.js'),import(SDK+'firebase-auth.js'),import(SDK+'firebase-firestore.js')]);
+  const {app,auth,fs}=await import('./firebase-sdk.js');   // the SDK is bundled locally (npm run build:sdk), not loaded from gstatic
   const a=app.initializeApp(CONFIG);
   F={auth,fs,A:auth.getAuth(a),db:fs.getFirestore(a)};
   auth.getRedirectResult(F.A).catch(()=>{});
