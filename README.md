@@ -42,7 +42,7 @@
 
 ## Firebase (облако и обмен песнями)
 - Правила: `firestore.rules`, публикуются в консоли Firebase (Firestore Database, Rules) или `firebase deploy --only firestore:rules`.
-- Срок жизни отправленных песен (`shares`): один раз включи TTL. Консоль Firebase, Firestore Database, вкладка Time-to-live, Create policy: коллекция `shares`, поле `expireAt`. Документы удаляются сами через 30 дней (с задержкой до суток).
+- Срок жизни отправленных песен (`shares`): 30 дней, поле `expireAt`. Политика TTL в Firestore требует платного тарифа Blaze, поэтому она не используется: просроченные песни удаляет само приложение (`cloud.js`: получатель при открытии входящих, отправитель при входе). Ничего включать в консоли не нужно.
 - Версию SDK меняй так: `npm install`, `npm run build:sdk`, `npm run sync:all`.
 
 ## Правила разработки

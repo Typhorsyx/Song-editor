@@ -76,10 +76,18 @@ async function loadFriends(){
 }
 function listenInbox(){
   stopInbox();const {fs,db}=F;
+  sweepSent();
   unsub=fs.onSnapshot(fs.query(fs.collection(db,'shares'),fs.where('to','==',me.uid)),snap=>{
-    inbox=snap.docs.map(d=>({id:d.id,...d.data()})).sort((a,b)=>(b.createdAt?.toMillis?.()||0)-(a.createdAt?.toMillis?.()||0));
+    // Firestore TTL needs a paid plan, so the app deletes expired shares itself (hidden from the inbox, then removed)
+    const live=snap.docs.filter(d=>{if(!expired(d.data()))return true;fs.deleteDoc(d.ref).catch(()=>{});return false});
+    inbox=live.map(d=>({id:d.id,...d.data()})).sort((a,b)=>(b.createdAt?.toMillis?.()||0)-(a.createdAt?.toMillis?.()||0));
     badge();drawFriends();
   },e=>say(T('fbErr')+(e.code||'')));
+}
+const expired=x=>(x.expireAt?.toMillis?.()||0)>0&&x.expireAt.toMillis()<Date.now();
+async function sweepSent(){  /* once per sign-in: remove my own sent shares that nobody accepted within 30 days */
+  try{const {fs,db}=F,s=await fs.getDocs(fs.query(fs.collection(db,'shares'),fs.where('from','==',me.uid)));
+    s.docs.forEach(d=>{if(expired(d.data()))fs.deleteDoc(d.ref).catch(()=>{})})}catch(e){}
 }
 const stopInbox=()=>{if(unsub){unsub();unsub=null}};
 function badge(){$('libBtn').classList.toggle('dot',inbox.length>0);friendsBtn.textContent=T('fbFriends')+(inbox.length?' ('+inbox.length+')':'')}
@@ -162,7 +170,7 @@ async function sendTo(f,chosen){
     const {fs,db}=F;
     // the share and the "last sent" marker go in one batch: firestore.rules allows a share only if the marker is also updated (max 1 per 10 s)
     const batch=fs.writeBatch(db);
-    batch.set(fs.doc(fs.collection(db,'shares')),{from:me.uid,fromName:profile.name,to:f.uid,title,count:songs.length,payload,createdAt:fs.serverTimestamp(),expireAt:new Date(Date.now()+30*864e5)});  /* expireAt: Firestore TTL policy deletes the share after 30 days */
+    batch.set(fs.doc(fs.collection(db,'shares')),{from:me.uid,fromName:profile.name,to:f.uid,title,count:songs.length,payload,createdAt:fs.serverTimestamp(),expireAt:new Date(Date.now()+30*864e5)});  /* expireAt: after 30 days the app deletes the share itself (sweepSent / listenInbox); the Firestore TTL policy needs a paid plan */
     batch.set(fs.doc(db,'users',me.uid,'meta','shareRate'),{t:fs.serverTimestamp()});
     await batch.commit();
     say(T('fbSent'));io('friends');drawFriends();

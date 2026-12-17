@@ -106,7 +106,7 @@ service cloud.firestore {
         && request.resource.data.payload is string
         && request.resource.data.payload.size() <= 900000
         && request.resource.data.createdAt == request.time
-        // deleted by the Firestore TTL policy on expireAt (Firebase console, see README)
+        // expired shares are deleted by the app itself (cloud.js: sweepSent and listenInbox); Firestore TTL would need a paid plan
         && request.resource.data.expireAt is timestamp
         && request.resource.data.expireAt > request.time
         && request.resource.data.expireAt <= request.time + duration.value(31, 'd')

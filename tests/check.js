@@ -104,6 +104,7 @@ ok(png.readUInt32BE(16) >= 256 && png.readUInt32BE(20) >= 256, 'build/icon.png i
   ok(!/<script>|\son[a-z]+="/.test(idx), 'index.html: no inline scripts or inline handlers (CSP would block them)');
   ok(/getAfter\(\/databases\/\$\(database\)\/documents\/users\/\$\(request\.auth\.uid\)\)\.data\.code == code/.test(rules) && /request\.resource\.data\.code == resource\.data\.code/.test(rules), 'firestore.rules: one code per account, code never changes');
   ok(/expireAt <= request\.time \+ duration/.test(rules) && /expireAt:new Date/.test(cloud), 'shares have expireAt (rules + cloud.js)');
+  ok(/function listenInbox[\s\S]*expired\(d\.data\(\)\)[\s\S]*deleteDoc/.test(cloud) && /async function sweepSent/.test(cloud), 'cloud.js: expired shares are deleted by the app (no paid TTL)');
   ok(/writeBatch\(db\);b\.set\(c,/.test(cloud), 'cloud.js: profile and code are created in one batch');
 }
 
