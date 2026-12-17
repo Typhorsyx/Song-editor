@@ -20,7 +20,7 @@ const CSP = [
   "img-src 'self' data: blob: https:",
   "media-src 'self' blob: data:",
   "connect-src 'self' https: wss:",
-  "frame-src https://*.firebaseapp.com https://accounts.google.com",
+  "frame-src https://song-editor-d40e8.firebaseapp.com https://accounts.google.com",
   "worker-src 'self' blob:",
   "object-src 'none'",
   "base-uri 'none'",
@@ -30,9 +30,9 @@ const CSP = [
 // The app needs no device permissions except copying text to the clipboard.
 const ALLOWED_PERMISSIONS = new Set(['clipboard-sanitized-write']);
 
-// Only plain web links go to the system browser.
+// Only https links go to the system browser.
 function openExternal(url) {
-  try { const u = new URL(url); if (u.protocol === 'https:' || u.protocol === 'http:') shell.openExternal(u.href); } catch (e) {}
+  try { const u = new URL(url); if (u.protocol === 'https:') shell.openExternal(u.href); } catch (e) {}
 }
 
 function createWindow() {
@@ -53,6 +53,8 @@ function createWindow() {
   win.webContents.on('will-navigate', (e, url) => {
     if (!url.startsWith('app://song/')) { e.preventDefault(); openExternal(url); }
   });
+  // a redirect must not leave the app either
+  win.webContents.on('will-redirect', (e, url) => { if (!url.startsWith('app://song/')) e.preventDefault(); });
   win.webContents.on('will-attach-webview', e => e.preventDefault());
 }
 

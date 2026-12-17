@@ -164,7 +164,7 @@ async function sendTo(f,chosen){
   const songs=sorted().filter(e=>chosen.has(e.id));if(!songs.length)return say(T('noneSel'));
   const slim=songs.map(e=>({text:e.text,notes:e.notes,key:e.key,sync:{...e.sync,keys:undefined,bak:undefined}}));
   const payload=JSON.stringify({app:'song-editor',v:1,songs:slim});
-  if(new Blob([payload]).size>900000)return say(T('fbTooBig'));
+  if(new Blob([payload]).size>300000)return say(T('fbTooBig'));
   const names=songs.map(nameOf),title=(names.slice(0,3).join(', ')+(names.length>3?' +'+(names.length-3):'')).slice(0,200);
   try{
     const {fs,db}=F;
@@ -235,7 +235,7 @@ function reconcile(){
   for(const id of cloudIds)if(!lib.some(e=>e.id===id)&&!remote.get(id)?.deleted)tombs.push(id);
   for(const e of writes){
     if(pushed.get(e.id)===e.updated)continue;
-    const data=JSON.stringify({text:e.text,notes:e.notes,key:e.key,sync:{...e.sync,bak:undefined}});if(data.length>900000)continue;
+    const data=JSON.stringify({text:e.text,notes:e.notes,key:e.key,sync:{...e.sync,bak:undefined}});if(data.length>300000)continue;
     pushed.set(e.id,e.updated);
     fs.setDoc(fs.doc(db,'users',me.uid,'songs',e.id),{data,updated:e.updated,deleted:false}).catch(err=>{pushed.delete(e.id);say(T('fbErr')+(err.code||''))});
   }

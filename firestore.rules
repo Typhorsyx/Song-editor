@@ -41,7 +41,7 @@ service cloud.firestore {
           && songId.matches('^[A-Za-z0-9_-]{1,40}$')
           && request.resource.data.keys().hasOnly(['data', 'updated', 'deleted'])
           && request.resource.data.data is string
-          && request.resource.data.data.size() <= 900000
+          && request.resource.data.data.size() <= 300000
           && request.resource.data.updated is number
           && request.resource.data.deleted is bool;
       }
@@ -52,7 +52,7 @@ service cloud.firestore {
         allow create, update: if isOwner(uid)
           && request.resource.data.keys().hasOnly(['data', 'updated'])
           && request.resource.data.data is string
-          && request.resource.data.data.size() <= 900000
+          && request.resource.data.data.size() <= 300000
           && request.resource.data.updated is number;
       }
 
@@ -104,7 +104,7 @@ service cloud.firestore {
         && request.resource.data.count > 0
         && request.resource.data.count <= 200
         && request.resource.data.payload is string
-        && request.resource.data.payload.size() <= 900000
+        && request.resource.data.payload.size() <= 300000
         && request.resource.data.createdAt == request.time
         // expired shares are deleted by the app itself (cloud.js: sweepSent and listenInbox); Firestore TTL would need a paid plan
         && request.resource.data.expireAt is timestamp
