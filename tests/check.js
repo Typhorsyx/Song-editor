@@ -95,6 +95,18 @@ ok(png.readUInt32BE(16) >= 256 && png.readUInt32BE(20) >= 256, 'build/icon.png i
   ok(www.indexOf('errors.js') > -1 && www.indexOf('errors.js') < www.indexOf('app.js'), 'www/index.html: errors.js before app.js');
 }
 
+// 3d2. CSP for the browser/PWA, none inside the Android WebView, Firestore rules guards
+{
+  const idx = rd('index.html'), www = rd('www/index.html'), rules = rd('firestore.rules'), cloud = rd('cloud.js');
+  const m = idx.match(/<meta http-equiv="Content-Security-Policy" content="([^"]+)"/);
+  ok(m && /script-src 'self'/.test(m[1]) && !/script-src[^;]*unsafe-inline/.test(m[1]) && !/unsafe-eval/.test(m[1]), 'index.html: CSP meta without unsafe-inline/unsafe-eval scripts');
+  ok(!/Content-Security-Policy/.test(www), 'www/index.html: no CSP meta (Capacitor bridge)');
+  ok(!/<script>|\son[a-z]+="/.test(idx), 'index.html: no inline scripts or inline handlers (CSP would block them)');
+  ok(/getAfter\(\/databases\/\$\(database\)\/documents\/users\/\$\(request\.auth\.uid\)\)\.data\.code == code/.test(rules) && /request\.resource\.data\.code == resource\.data\.code/.test(rules), 'firestore.rules: one code per account, code never changes');
+  ok(/expireAt <= request\.time \+ duration/.test(rules) && /expireAt:new Date/.test(cloud), 'shares have expireAt (rules + cloud.js)');
+  ok(/writeBatch\(db\);b\.set\(c,/.test(cloud), 'cloud.js: profile and code are created in one batch');
+}
+
 // 3e. global error log (errors.js in a stub environment)
 {
   const vm = require('vm');

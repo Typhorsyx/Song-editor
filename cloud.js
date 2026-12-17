@@ -63,7 +63,10 @@ async function ensureProfile(user){
   for(let i=0;i<6;i++){
     const code=makeCode(),c=fs.doc(db,'codes',code);
     if((await fs.getDoc(c)).exists())continue;
-    await fs.setDoc(c,{uid:user.uid,name});await fs.setDoc(ref,{code,name});profile={code,name};return;
+    // one batch: firestore.rules lets /codes/{code} be created only together with the profile that holds the same code
+    const b=fs.writeBatch(db);b.set(c,{uid:user.uid,name});b.set(ref,{code,name});
+    try{await b.commit()}catch(e){if(e.code==='permission-denied')continue;throw e}
+    profile={code,name};return;
   }
   throw new Error('no free ID');
 }
@@ -159,7 +162,7 @@ async function sendTo(f,chosen){
     const {fs,db}=F;
     // the share and the "last sent" marker go in one batch: firestore.rules allows a share only if the marker is also updated (max 1 per 10 s)
     const batch=fs.writeBatch(db);
-    batch.set(fs.doc(fs.collection(db,'shares')),{from:me.uid,fromName:profile.name,to:f.uid,title,count:songs.length,payload,createdAt:fs.serverTimestamp()});
+    batch.set(fs.doc(fs.collection(db,'shares')),{from:me.uid,fromName:profile.name,to:f.uid,title,count:songs.length,payload,createdAt:fs.serverTimestamp(),expireAt:new Date(Date.now()+30*864e5)});  /* expireAt: Firestore TTL policy deletes the share after 30 days */
     batch.set(fs.doc(db,'users',me.uid,'meta','shareRate'),{t:fs.serverTimestamp()});
     await batch.commit();
     say(T('fbSent'));io('friends');drawFriends();

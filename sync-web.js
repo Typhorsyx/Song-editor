@@ -34,6 +34,8 @@ else console.warn('Not found in source: fonts/');
 // index.html: drop cloud.js, add the Android bridge (saving files through the system Share sheet)
 let html = fs.readFileSync(path.join(src, 'index.html'), 'utf8');
 html = html.replace(/[ \t]*<script src="cloud\.js"><\/script>\r?\n?/g, '');
+// the CSP <meta> is for the browser/PWA and Electron; inside the Android WebView Capacitor may inject its bridge as an inline script, which this CSP would block
+html = html.replace(/<meta http-equiv="Content-Security-Policy"[^>]*>\r?\n?/, '');
 if (!html.includes('android-bridge.js')) {
   html = html.replace('<script src="errors.js"></script>', '<script src="errors.js"></script>\n<script src="android-bridge.js"></script>');
 }

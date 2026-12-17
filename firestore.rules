@@ -8,10 +8,17 @@ service cloud.firestore {
     // private profile (created once, with the ID chosen at sign-up)
     match /users/{uid} {
       allow read, delete: if isOwner(uid);
-      allow create, update: if isOwner(uid)
+      // the ID is fixed at creation: it must be free (written in one batch with /codes/{code}) and can never change later
+      allow create: if isOwner(uid)
         && request.resource.data.keys().hasOnly(['code', 'name'])
         && request.resource.data.code is string
         && request.resource.data.code.matches('^[A-HJ-NP-Z2-9]{8}$')
+        && !exists(/databases/$(database)/documents/codes/$(request.resource.data.code))
+        && request.resource.data.name is string
+        && request.resource.data.name.size() <= 80;
+      allow update: if isOwner(uid)
+        && request.resource.data.keys().hasOnly(['code', 'name'])
+        && request.resource.data.code == resource.data.code
         && request.resource.data.name is string
         && request.resource.data.name.size() <= 80;
 
@@ -59,12 +66,13 @@ service cloud.firestore {
       }
     }
 
-    // public lookup "ID -> person": one ID at a time, no listing
+    // public lookup "ID -> person": one ID at a time, no listing; one code per account (the one in the profile)
     match /codes/{code} {
       allow get: if signedIn();
       allow list: if false;
       allow create: if signedIn()
         && code.matches('^[A-HJ-NP-Z2-9]{8}$')
+        && getAfter(/databases/$(database)/documents/users/$(request.auth.uid)).data.code == code
         && request.resource.data.keys().hasOnly(['uid', 'name'])
         && request.resource.data.uid == request.auth.uid
         && request.resource.data.name is string
@@ -81,7 +89,7 @@ service cloud.firestore {
     // songs waiting for the recipient to accept
     match /shares/{id} {
       allow create: if signedIn()
-        && request.resource.data.keys().hasOnly(['from', 'fromName', 'to', 'title', 'count', 'payload', 'createdAt'])
+        && request.resource.data.keys().hasOnly(['from', 'fromName', 'to', 'title', 'count', 'payload', 'createdAt', 'expireAt'])
         && request.resource.data.from == request.auth.uid
         && request.resource.data.fromName is string
         && request.resource.data.fromName.size() <= 80
@@ -98,6 +106,10 @@ service cloud.firestore {
         && request.resource.data.payload is string
         && request.resource.data.payload.size() <= 900000
         && request.resource.data.createdAt == request.time
+        // deleted by the Firestore TTL policy on expireAt (Firebase console, see README)
+        && request.resource.data.expireAt is timestamp
+        && request.resource.data.expireAt > request.time
+        && request.resource.data.expireAt <= request.time + duration.value(31, 'd')
         // not more often than once per 10 seconds: the same batch must also write meta/shareRate
         && getAfter(/databases/$(database)/documents/users/$(request.auth.uid)/meta/shareRate).data.t == request.time
         && (!exists(/databases/$(database)/documents/users/$(request.auth.uid)/meta/shareRate)
