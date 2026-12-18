@@ -49,3 +49,9 @@
 - Новый веб-файл добавь в списки `sync-app.js`, `sync-web.js` и в `sw.js`; `npm test` напомнит, если забыть.
 - Inline-скриптов и `onclick="..."` в `index.html` быть не должно: CSP их заблокирует.
 - Обновляй зависимости по одной и после каждой запускай `npm test`.
+
+## Публикация PWA (GitHub Pages)
+- Деплой идёт из `.github/workflows/pages.yml`: на каждый пуш в `main` сначала `npm test`, и только если всё зелёное, публикуются веб-файлы (`scripts/build-pages.js`, список берётся из `sw.js`). Тесты, `android/`, `scripts/` и `firestore.rules` на сайт не попадают.
+- Один раз включить: GitHub → репозиторий → Settings → Pages → Build and deployment → Source: **GitHub Actions**.
+- `tests/cloud.js` проверяет `cloud.js` с фейковым Firebase (синхронизация, удаления, срок shares по серверному времени). Правила Firestore эти тесты не проверяют.
+- `npm run release` сам гоняет `npm test` и работает только из ветки `main`.

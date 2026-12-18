@@ -27,7 +27,15 @@ if (out('git', ['status', '--porcelain'])) {
   process.exit(1);
 }
 const branch = out('git', ['rev-parse', '--abbrev-ref', 'HEAD']);
+if (branch !== 'main') {
+  console.error(`Releases are made from main, you are on ${branch}.`);
+  process.exit(1);
+}
 console.log(`Releasing from branch ${branch}`);
+// everything must be green BEFORE the version is bumped and the tag is pushed (CI runs the same tests, but then the tag already exists)
+console.log('Running npm test first...');
+try { run('npm', ['test']); } catch { console.error('Tests failed: nothing was changed, fix them and run the release again.'); process.exit(1); }
+if (out('git', ['status', '--porcelain'])) { console.error('npm test changed tracked files (see git status): commit them first.'); process.exit(1); }
 
 const files = ['package.json', 'package-lock.json'];
 const gradlePath = path.join(root, GRADLE);

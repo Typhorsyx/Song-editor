@@ -18,6 +18,7 @@ function loadApp(opts = {}) {
   w.HTMLCanvasElement.prototype.getContext = () => ({ canvas: {}, measureText: () => ({ width: 10 }), createLinearGradient: () => grad, createRadialGradient: () => grad,
     getImageData: () => ({ data: [] }), fillRect() {}, clearRect() {}, beginPath() {}, moveTo() {}, lineTo() {}, stroke() {}, fill() {}, arc() {}, save() {}, restore() {},
     scale() {}, translate() {}, setTransform() {}, fillText() {}, rect() {}, clip() {}, closePath() {}, quadraticCurveTo() {}, bezierCurveTo() {}, drawImage() {}, setLineDash() {}, roundRect() {} });
+  if (opts.before) opts.before(w);
   if (opts.storage) for (const k in opts.storage) w.localStorage.setItem(k, opts.storage[k]);
   for (const f of opts.scripts || ['translate.js', 'app.js', 'ai-import.js']) {
     const sc = w.document.createElement('script');

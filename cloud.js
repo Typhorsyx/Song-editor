@@ -59,7 +59,7 @@ $('libBtn').addEventListener('click',()=>{friendsBtn.textContent=T('fbFriends')+
 
 async function loadFb(){
   if(F)return F;
-  const {app,auth,fs}=await import('./firebase-sdk.js');   // the SDK is bundled locally (npm run build:sdk), not loaded from gstatic
+  const {app,auth,fs}=await (window.cloudSdk||import('./firebase-sdk.js'));   // the SDK is bundled locally (npm run build:sdk), not loaded from gstatic; window.cloudSdk is only set by tests/cloud.js
   const a=app.initializeApp(CONFIG);
   F={auth,fs,A:auth.getAuth(a),db:fs.getFirestore(a)};
   clockReady=syncClock();
@@ -297,6 +297,7 @@ function syncSets(fs,db){
   }
 }
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&remoteReady){capture();reconcile()}});
+if(window.cloudSdk)window.cloudTest={loadFb,onUser,reconcile,sendTo,cloudIds:()=>[...cloudIds]};   /* test hook (tests/cloud.js) */
 /* if the user was signed in, wake Firebase quietly so the “new songs” dot can appear */
 if(load('signed',false)&&online())setTimeout(()=>loadFb().catch(()=>{}),1500);
 })();

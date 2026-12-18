@@ -6,7 +6,7 @@ const ok = (c, m) => { console.log((c ? 'OK   ' : 'FAIL ') + m); if (!c) bad++; 
 const rd = p => fs.readFileSync(path.join(root, p), 'utf8');
 
 // 1. JS syntax
-const js = ['errors.js', 'tests/logic.js', 'tests/harness.js', 'sync-web.js', 'sync-app.js', 'main.js', 'android-bridge.js', 'tests/check.js', 'scripts/release.js', 'scripts/clean.js'];
+const js = ['errors.js', 'cloud.js', 'sw.js', 'pwa.js', 'tests/cloud.js', 'scripts/build-pages.js', 'tests/logic.js', 'tests/harness.js', 'sync-web.js', 'sync-app.js', 'main.js', 'android-bridge.js', 'tests/check.js', 'scripts/release.js', 'scripts/clean.js'];
 for (const f of fs.readdirSync(path.join(root, 'www'))) if (f.endsWith('.js')) js.push('www/' + f);
 for (const f of js) {
   const r = cp.spawnSync(process.execPath, ['--check', path.join(root, f)]);
@@ -207,6 +207,16 @@ let aiDone;
   ok(/sync-app\.js/.test(sc.pretest) && /sync-web\.js/.test(sc.pretest) && /sync-app\.js/.test(sc.prestart) && /sync-app\.js/.test(sc.predist), 'package.json: npm test, start and dist build app/ (and www/) first');
   ok(/npm run sync:app[\s\S]*electron-builder/.test(wf) && /npm run cap/.test(wf) && !/npx cap sync/.test(wf), 'release.yml: the exe job builds app/, the apk job builds www/ before packing');
   ok(!/app\/sw\.js/.test(rd('scripts/release.js')), 'release.js stamps only the tracked sw.js');
+}
+
+// 3i. GitHub Pages: tests run before every deploy, only the web files are published
+{
+  const pg = rd('.github/workflows/pages.yml'), rel = rd('scripts/release.js');
+  ok(/npm test[\s\S]*build-pages\.js[\s\S]*upload-pages-artifact[\s\S]*deploy-pages/.test(pg) && /needs: build/.test(pg), 'pages.yml: npm test runs before the deploy, the deploy job needs the build job');
+  ok(/pages: write/.test(pg) && !/^permissions:[\s\S]{0,40}pages: write/m.test(pg), 'pages.yml: pages: write only in the deploy job');
+  ok(rd('.gitignore').split(/\r?\n/).includes('_site/'), '.gitignore: _site/');
+  ok(/'test'/.test(rel) && /'main'/.test(rel), 'release.js: runs npm test and releases only from main');
+  ok(/cloud\.test\.js|tests\/cloud\.js/.test(pkg.scripts.test), 'npm test runs tests/cloud.js');
 }
 
 // 3g. no remote code or fonts, local fonts and SDK are complete, cache name follows the version
