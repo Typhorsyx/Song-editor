@@ -114,6 +114,11 @@ ok(png.readUInt32BE(16) >= 256 && png.readUInt32BE(20) >= 256, 'build/icon.png i
   ok(/expireAt <= request\.time \+ duration/.test(rules) && /expireAt:new Date/.test(cloud), 'shares have expireAt (rules + cloud.js)');
   ok(/function listenInbox[\s\S]*expired\(d\.data\(\)\)[\s\S]*deleteDoc/.test(cloud) && /async function sweepSent/.test(cloud), 'cloud.js: expired shares are deleted by the app (no paid TTL)');
   ok(/writeBatch\(db\);b\.set\(c,/.test(cloud), 'cloud.js: profile and code are created in one batch');
+  ok(/expireAt:new Date\(serverNow\(\)/.test(cloud) && /const expired=x=>skew!==null[^\n]*serverNow\(\)/.test(cloud) && !/Date\.now\(\)[^\n]*expireAt|expireAt[^\n]*<Date\.now\(\)/.test(cloud), 'cloud.js: share expiry uses server time (a wrong device clock must not delete or reject shares)');
+  ok(/clock-probe/.test(cloud) && /Date'\)/.test(cloud) && !/clock-probe/.test(rd('sw.js')), 'cloud.js: server time from a probe request that sw.js does not precache');
+  ok(!/\bsay\(T\('fbErr'\)\+\((e|err)\.code\|\|''\)\)/.test(cloud), 'cloud.js: repeating sync errors go through sayErr (once a minute)');
+  const daysClient = +(cloud.match(/serverNow\(\)\+(\d+)\*864e5/) || [])[1], daysRule = +(rules.match(/duration\.value\((\d+), 'd'\)/) || [])[1];
+  ok(daysClient > 0 && daysRule > daysClient, 'cloud.js expiry (' + daysClient + ' days) is shorter than the limit in firestore.rules (' + daysRule + ' days)');
 }
 
 // 3d3. CSP of the exe (main.js) is never wider than the CSP of the PWA (index.html meta); version in Settings follows package.json

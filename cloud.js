@@ -26,7 +26,8 @@ Object.assign(D,{
   fbErr:['Error: ','Помилка: '],fbWait:['Not sent. Wait 10 seconds and try again.','Не надіслано. Зачекайте 10 секунд і спробуйте ще раз.'],
   fbFrom:['From ','Від '],
   fbSongs:[' songs',' пісень'],
-  fbNotFriend:['not in your friends','немає у ваших друзях']
+  fbNotFriend:['not in your friends','немає у ваших друзях'],
+  fbClock:['Check the date and time on this device: it is off by %m min','Перевірте дату й час на пристрої: розбіжність з сервером %m хв']
 });
 const mk=(text,onclick,className='',id='')=>{const b=el('button',{textContent:text,onclick,className});if(id)b.id=id;return b};
 const ALPHA='ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
@@ -34,6 +35,21 @@ const makeCode=()=>{const b=new Uint8Array(8);crypto.getRandomValues(b);return [
 const pretty=c=>c.slice(0,4)+'-'+c.slice(4);
 const online=()=>navigator.onLine!==false;
 let F=null,me=null,profile=null,unsub=null,inbox=[],friends=[],fbError=null,authReady=false;
+/* The device clock may be wrong. Server time comes from the Date header of a same-origin request (a 404 that is never cached by sw.js).
+   skew = server time - device time. Share expiry (expireAt) and deleting expired shares use server time, never the raw device clock. */
+let skew=null,clockReady=Promise.resolve();
+const serverNow=()=>Date.now()+(skew||0);
+const clockOff=()=>skew!==null&&Math.abs(skew)>5*60000;
+async function syncClock(){
+  if(!online())return;
+  const ac=new AbortController(),to=setTimeout(()=>ac.abort(),4000);
+  try{
+    const t0=Date.now(),r=await fetch('clock-probe?'+t0,{method:'HEAD',cache:'no-store',signal:ac.signal}),t1=Date.now(),d=Date.parse(r.headers.get('Date')||'');
+    if(Number.isFinite(d))skew=d-Math.round((t0+t1)/2);
+  }catch(e){}finally{clearTimeout(to)}
+}
+/* the same error message is shown at most once a minute (sync retries must not spam the screen) */
+const sayErr=(()=>{let last='',at=0;return m=>{if(m===last&&Date.now()-at<60000)return;last=m;at=Date.now();say(m)}})();
 
 document.head.append(el('style',{textContent:'.dot{position:relative}.dot::after{content:"";position:absolute;top:6px;right:6px;width:10px;height:10px;border-radius:50%;background:#e0527d;box-shadow:0 0 0 2px var(--bg)}.idBox{margin:6px 0;padding:12px;text-align:center;font:700 26px/1 "JetBrains Mono",monospace;letter-spacing:3px;background:var(--panel);border:1px solid var(--line);border-radius:16px;user-select:all}#ioBox .row>input{flex:1;min-width:0;width:0;margin-top:0}'}));
 const friendsBtn=el('button',{textContent:T('fbFriends'),onclick:showFriends});
@@ -46,6 +62,7 @@ async function loadFb(){
   const {app,auth,fs}=await import('./firebase-sdk.js');   // the SDK is bundled locally (npm run build:sdk), not loaded from gstatic
   const a=app.initializeApp(CONFIG);
   F={auth,fs,A:auth.getAuth(a),db:fs.getFirestore(a)};
+  clockReady=syncClock();
   auth.getRedirectResult(F.A).catch(()=>{});
   auth.onAuthStateChanged(F.A,onUser);
   return F;
@@ -53,7 +70,7 @@ async function loadFb(){
 async function onUser(user){
   authReady=true;me=user||null;store('signed',!!user);
   if(!user){stopSync();stopInbox();profile=null;friends=[];inbox=[];badge();drawFriends();return}
-  try{await ensureProfile(user);await loadFriends()}catch(e){fbError=e}
+  try{await clockReady;await ensureProfile(user);await loadFriends()}catch(e){fbError=e}
   startSync();listenInbox();drawFriends();
 }
 async function ensureProfile(user){
@@ -82,9 +99,9 @@ function listenInbox(){
     const live=snap.docs.filter(d=>{if(!expired(d.data()))return true;fs.deleteDoc(d.ref).catch(()=>{});return false});
     inbox=live.map(d=>({id:d.id,...d.data()})).sort((a,b)=>(b.createdAt?.toMillis?.()||0)-(a.createdAt?.toMillis?.()||0));
     badge();drawFriends();
-  },e=>say(T('fbErr')+(e.code||'')));
+  },e=>sayErr(T('fbErr')+(e.code||'')));
 }
-const expired=x=>(x.expireAt?.toMillis?.()||0)>0&&x.expireAt.toMillis()<Date.now();
+const expired=x=>skew!==null&&(x.expireAt?.toMillis?.()||0)>0&&x.expireAt.toMillis()<serverNow();   /* unknown server time: delete nothing */
 async function sweepSent(){  /* once per sign-in: remove my own sent shares that nobody accepted within 30 days */
   try{const {fs,db}=F,s=await fs.getDocs(fs.query(fs.collection(db,'shares'),fs.where('from','==',me.uid)));
     s.docs.forEach(d=>{if(expired(d.data()))fs.deleteDoc(d.ref).catch(()=>{})})}catch(e){}
@@ -110,6 +127,7 @@ function drawFriends(){
   box.append(el('small',{textContent:T('fbYourId')+' · '+profile.name}),el('div',{className:'idBox',id:'fbCode',textContent:pretty(profile.code)}),
     el('div',{className:'row'},mk(T('fbCopyId'),copyId,'on','fbCopy'),mk(T('fbSignOut'),()=>F.auth.signOut(F.A))));
   box.append(el('div',{className:'row'},el('small',{id:'fbSyncInfo',textContent:syncText()}),mk(T('fbSyncNow'),()=>{capture();reconcile()},'','fbSyncNow')));
+  if(clockOff())note(T('fbClock').replace('%m',Math.round(Math.abs(skew)/60000)));
   box.append(el('h3',{textContent:T('fbInbox')}));
   if(!inbox.length)note(T('fbEmpty'));
   inbox.forEach(s=>{
@@ -170,7 +188,7 @@ async function sendTo(f,chosen){
     const {fs,db}=F;
     // the share and the "last sent" marker go in one batch: firestore.rules allows a share only if the marker is also updated (max 1 per 10 s)
     const batch=fs.writeBatch(db);
-    batch.set(fs.doc(fs.collection(db,'shares')),{from:me.uid,fromName:profile.name,to:f.uid,title,count:songs.length,payload,createdAt:fs.serverTimestamp(),expireAt:new Date(Date.now()+30*864e5)});  /* expireAt: after 30 days the app deletes the share itself (sweepSent / listenInbox); the Firestore TTL policy needs a paid plan */
+    batch.set(fs.doc(fs.collection(db,'shares')),{from:me.uid,fromName:profile.name,to:f.uid,title,count:songs.length,payload,createdAt:fs.serverTimestamp(),expireAt:new Date(serverNow()+30*864e5)});  /* expireAt: after 30 days the app deletes the share itself (sweepSent / listenInbox); the Firestore TTL policy needs a paid plan */
     batch.set(fs.doc(db,'users',me.uid,'meta','shareRate'),{t:fs.serverTimestamp()});
     await batch.commit();
     say(T('fbSent'));io('friends');drawFriends();
@@ -191,20 +209,20 @@ async function decline(s){
 /* ---------- cloud sync of songs and setlists (same Google account on many devices) ---------- */
 Object.assign(D,{fbSync:['Sync','Синхронізація'],fbSyncNow:['Sync now','Синхронізувати']});
 let remote=new Map(),remoteReady=false,remoteSets=null,setsReady=false,offSongs=null,offSets=null,timer=0,lastSig='',syncAt=0,pushedSets=-1;
-const pushed=new Map();
+const pushed=new Map(),retryAt=new Map();   /* retryAt: a failed upload is tried again after 30 s, not every 5 s */
 let cloudIds=new Set(load('cloudIds',[])),setsMeta=load('setsMeta',null)||{updated:0,sig:JSON.stringify(sets)};
 const syncText=()=>T('fbSync')+': '+(syncAt?new Date(syncAt).toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'}):'…');
 function startSync(){
   stopSync();
   if(load('cloudOwner','')!==me.uid){cloudIds=new Set();store('cloudIds',[]);store('cloudOwner',me.uid)}
   const {fs,db}=F;
-  offSongs=fs.onSnapshot(fs.collection(db,'users',me.uid,'songs'),s=>{remote=new Map(s.docs.map(d=>[d.id,d.data()]));remoteReady=true;reconcile()},e=>say(T('fbErr')+(e.code||'')));
+  offSongs=fs.onSnapshot(fs.collection(db,'users',me.uid,'songs'),s=>{remote=new Map(s.docs.map(d=>[d.id,d.data()]));remoteReady=true;reconcile()},e=>sayErr(T('fbErr')+(e.code||'')));
   offSets=fs.onSnapshot(fs.doc(db,'users',me.uid,'meta','sets'),s=>{remoteSets=s.exists()?s.data():null;setsReady=true;reconcile()},()=>{});
   timer=setInterval(()=>{if(remoteReady){capture();reconcile()}},5000);
 }
 function stopSync(){
   if(offSongs){offSongs();offSongs=null}if(offSets){offSets();offSets=null}
-  clearInterval(timer);remoteReady=false;setsReady=false;remote=new Map();pushed.clear();
+  clearInterval(timer);remoteReady=false;setsReady=false;remote=new Map();pushed.clear();retryAt.clear();
 }
 /* put what is on screen into the library entry (only when something changed) */
 function capture(){
@@ -234,10 +252,10 @@ function reconcile(){
   for(const e of lib)if(!remote.has(e.id)&&!isBlank(e))writes.push(e);
   for(const id of cloudIds)if(!lib.some(e=>e.id===id)&&!remote.get(id)?.deleted)tombs.push(id);
   for(const e of writes){
-    if(pushed.get(e.id)===e.updated)continue;
+    if(pushed.get(e.id)===e.updated||(retryAt.get(e.id)||0)>Date.now())continue;
     const data=JSON.stringify({text:e.text,notes:e.notes,key:e.key,sync:{...e.sync,bak:undefined}});if(data.length>300000)continue;
     pushed.set(e.id,e.updated);
-    fs.setDoc(fs.doc(db,'users',me.uid,'songs',e.id),{data,updated:e.updated,deleted:false}).catch(err=>{pushed.delete(e.id);say(T('fbErr')+(err.code||''))});
+    fs.setDoc(fs.doc(db,'users',me.uid,'songs',e.id),{data,updated:e.updated,deleted:false}).catch(err=>{pushed.delete(e.id);retryAt.set(e.id,Date.now()+30000);sayErr(T('fbErr')+(err.code||''))});
   }
   for(const id of tombs){
     if(pushed.get(id)==='x')continue;pushed.set(id,'x');
