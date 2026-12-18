@@ -1108,7 +1108,7 @@ $('pvOptClose').onclick=closeOpt;$('pvOpt').onclick=e=>{if(e.target===$('pvOpt')
 document.addEventListener('keydown',e=>{if(e.key==='Escape')closeOpt()});
 
 /* списки на служіння */
-const VERSION='2.4';
+const VERSION='2.4.4';
 renderNotes();
 const gearBar=renderBar;
 renderBar=function(){gearBar();const has=!!au.getAttribute('src');$('auGear').hidden=!has;if(!has)$('auOpt').hidden=true};
@@ -1354,9 +1354,6 @@ function renderKeys(){
   $('pvCapo').replaceChildren(...Array.from({length:10},(_,i)=>opt(i,i?i+' '+T('fret')+' · '+T('shapesL')+' '+keyName(v-i):T('noCapo'))));$('pvCapo').value=c;
   $('pvSub').textContent=keyName(v)+(c?' · '+T('pvCapoL')+' '+c:'')+' · '+S.bpm+' BPM · '+S.sig;
 }
-[['pvView','view'],['pvCapo','capo']].forEach(([id,field])=>$(id).onchange=()=>{
-  SY[field]=+$(id).value;snap();const y=$('pvBody').scrollTop;openPreview();$('pvBody').scrollTop=y;
-});
 
 /* компактний плеєр і метроном */
 D.metRate=['Click frequency','Частота кліку'];

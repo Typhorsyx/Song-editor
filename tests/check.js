@@ -33,7 +33,8 @@ ok(fs.existsSync(path.join(root, 'android/app/song-editor-debug.keystore')), 'de
 ok(/Song Editor/.test(rd('android/app/src/main/res/values/strings.xml')), 'app name in strings.xml');
 
 // 3b. Windows (Electron) wrapper and copies of the web files
-const WEB = ['index.html', 'style.css', 'errors.js', 'app.js', 'translate.js', 'cloud.js', 'ai-import.js', 'backup.js', 'firebase-sdk.js', 'pwa.js', 'sw.js',
+// files copied unchanged; index.html and pwa.js are rewritten by sync-app.js (checked below), the exe has no cloud.js, firebase-sdk.js, sw.js
+const WEB = ['style.css', 'errors.js', 'app.js', 'translate.js', 'ai-import.js', 'backup.js',
              'manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'apple-touch-icon.png'];
 // compare ignoring line endings (Windows git checkouts turn LF into CRLF); binary files byte by byte
 const same = (a, b) => {
@@ -46,6 +47,13 @@ const staleApp = WEB.filter(f => !same(f, 'app/' + f));
 ok(!staleApp.length, 'app/ (exe) matches the root web files' + (staleApp.length ? ' | OUT OF DATE: ' + staleApp.join(', ') + ' -> run: npm run sync:all' : ''));
 const staleWww = ['errors.js', 'app.js', 'translate.js', 'ai-import.js', 'backup.js'].filter(f => !same(f, 'www/' + f));
 ok(!staleWww.length, 'www/ (apk) matches the root web files' + (staleWww.length ? ' | OUT OF DATE: ' + staleWww.join(', ') + ' -> run: npm run sync:all' : ''));
+{
+  const ai = rd('app/index.html'), ap = path.join(root, 'app');
+  ok(!['cloud.js', 'firebase-sdk.js', 'sw.js'].some(f => fs.existsSync(path.join(ap, f))), 'app/ (exe): no cloud.js, firebase-sdk.js, sw.js (there is no cloud in the exe)');
+  ok(!/cloud\.js/.test(ai) && !/Content-Security-Policy/.test(ai), 'app/index.html: no cloud.js and no CSP meta (main.js sends the CSP header)');
+  ok(!/serviceWorker/.test(rd('app/pwa.js')), 'app/pwa.js: no service worker');
+  for (const m of ai.matchAll(/<script src="([^"]+)"/g)) ok(fs.existsSync(path.join(ap, m[1])), 'app/ script exists: ' + m[1]);
+}
 ok(pkg.main === 'main.js' && fs.existsSync(path.join(root, 'main.js')), 'package.json main = main.js');
 ok(Array.isArray(pkg.build && pkg.build.files) && pkg.build.files.includes('app/**/*'), 'electron-builder packs app/');
 ok(pkg.devDependencies && pkg.devDependencies.electron && pkg.devDependencies['electron-builder'], 'electron and electron-builder in devDependencies');
@@ -106,6 +114,19 @@ ok(png.readUInt32BE(16) >= 256 && png.readUInt32BE(20) >= 256, 'build/icon.png i
   ok(/expireAt <= request\.time \+ duration/.test(rules) && /expireAt:new Date/.test(cloud), 'shares have expireAt (rules + cloud.js)');
   ok(/function listenInbox[\s\S]*expired\(d\.data\(\)\)[\s\S]*deleteDoc/.test(cloud) && /async function sweepSent/.test(cloud), 'cloud.js: expired shares are deleted by the app (no paid TTL)');
   ok(/writeBatch\(db\);b\.set\(c,/.test(cloud), 'cloud.js: profile and code are created in one batch');
+}
+
+// 3d3. CSP of the exe (main.js) is never wider than the CSP of the PWA (index.html meta); version in Settings follows package.json
+{
+  const parse = str => Object.fromEntries(str.split(';').map(x => x.trim()).filter(Boolean).map(x => { const [k, ...v] = x.split(/\s+/); return [k, v.filter(y => y !== "'none'")]; }));
+  const m = rd('index.html').match(/<meta http-equiv="Content-Security-Policy" content="([^"]+)"/), c = rd('main.js').match(/const CSP = \[([\s\S]*?)\]\.join/);
+  if (m && c) {
+    const web = parse(m[1]), exe = parse([...c[1].matchAll(/"([^"]+)"/g)].map(x => x[1]).join('; '));
+    const wider = Object.keys(exe).filter(k => exe[k].some(v => !(web[k] || web['default-src'] || []).includes(v)));
+    ok(!wider.length, 'CSP: main.js (exe) is not wider than the index.html meta (PWA)' + (wider.length ? ' | WIDER: ' + wider.join(', ') : ''));
+    ok(!/google/.test(rd('main.js').replace(/\/\/.*$/gm, '')), 'main.js: CSP names no Google hosts (no cloud in the exe)');
+  } else ok(false, 'CSP: could not read the CSP from index.html and main.js');
+  ok(rd('app.js').includes("const VERSION='" + pkg.version + "'"), "app.js: VERSION shown in Settings = package.json version " + pkg.version + ' (release.js keeps it in step)');
 }
 
 // 3e. global error log (errors.js in a stub environment)

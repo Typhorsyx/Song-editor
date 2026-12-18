@@ -133,5 +133,19 @@ const J = JSON.stringify;
   a.close();
 }
 
+// ---------- setlist: key and capo chosen in the view belong to the setlist item, not to the song ----------
+{
+  const a = loadApp();
+  a.run("t.value='[C] hello [G] world';record();snap()");
+  a.run("playing={set:{items:[{song:lib[0].id,view:0,capo:0}]},i:0};openPreview()");
+  a.run("$('pvView').value='3';$('pvView').onchange()");
+  eq([a.run('playing.set.items[0].view'), a.run('SY.view||0'), a.run('viewShift()')], [3, 0, 3], 'setlist: key change in the view goes to the setlist item, the song keeps its own key');
+  a.run("$('pvCapo').value='2';$('pvCapo').onchange()");
+  eq([a.run('playing.set.items[0].capo'), a.run('SY.capo||0'), a.run('capo()')], [2, 0, 2], 'setlist: capo change in the view goes to the setlist item');
+  a.run("playing=null;$('pvView').value='5';$('pvView').onchange()");
+  eq([a.run('SY.view'), a.run('viewShift()')], [5, 5], 'no setlist: key change in the view is stored with the song');
+  a.close();
+}
+
 console.log(bad ? '\n' + bad + ' of ' + n + ' logic check(s) FAILED' : '\nAll ' + n + ' logic checks passed');
 process.exit(bad ? 1 : 0);

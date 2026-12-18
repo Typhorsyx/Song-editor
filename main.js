@@ -10,17 +10,17 @@ protocol.registerSchemesAsPrivileged([
 const ROOT = path.join(__dirname, 'app');
 
 // Content Security Policy for every page served from app://song.
-// Scripts: only our own files (Firebase SDK and fonts are bundled locally) and Google sign-in (apis.google.com).
-// Network: https only (Firebase, AI providers, translation, and the user's own OpenAI-compatible address).
+// Scripts: only our own files (fonts are bundled locally). The exe has no cloud (no Google sign-in), so no Google script or frame.
+// Network: https only (AI providers, translation, and the user's own OpenAI-compatible address).
 const CSP = [
   "default-src 'self'",
-  "script-src 'self' https://apis.google.com",
+  "script-src 'self'",
   "style-src 'self' 'unsafe-inline'",
   "font-src 'self' data:",
   "img-src 'self' data: blob: https:",
   "media-src 'self' blob: data:",
   "connect-src 'self' https: wss:",
-  "frame-src https://song-editor-d40e8.firebaseapp.com https://accounts.google.com",
+  "frame-src 'none'",
   "worker-src 'self' blob:",
   "object-src 'none'",
   "base-uri 'none'",

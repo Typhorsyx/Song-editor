@@ -74,6 +74,14 @@ for (const f of ['sw.js']) {   // app/ is generated from the root files, only th
   files.push(f);
 }
 
+// the version shown in Settings (app.js: const VERSION='x.y.z')
+{
+  const p = path.join(root, 'app.js'), t = fs.readFileSync(p, 'utf8'), n = t.replace(/const VERSION='[^']*'/, `const VERSION='${version}'`);
+  if (n === t && !t.includes(`const VERSION='${version}'`)) { console.error('Could not update VERSION in app.js.'); revert(); process.exit(1); }
+  if (n !== t) fs.writeFileSync(p, n);
+  files.push('app.js');
+}
+
 run('git', ['add', ...files]);
 run('git', ['commit', '-m', `Release ${tag}`]);
 run('git', ['tag', '-a', tag, '-m', `Song Editor ${tag}`]);
